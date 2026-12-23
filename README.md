@@ -36,6 +36,9 @@ Requirements:
 `./gradlew spotlessApply` fixes the formatting. `./gradlew :sqlite:test` needs no Android SDK or
 device, and nor does `./gradlew :engine:test`, as both are plain JVM code.
 
+`./gradlew :app:connectedDebugAndroidTest` runs Syncthing on a device or emulator. CI does that on
+the oldest version of Android that the app supports, and on a recent one.
+
 Building `:engine` fetches Syncthing's source from GitHub, and takes a few minutes and several
 gigabytes of memory. The result is cached.
 
