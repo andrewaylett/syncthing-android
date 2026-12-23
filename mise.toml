@@ -1,2 +1,4 @@
 [tools]
 java = "temurin-25"
+go = "1.27.5"
+zig = "0.17.1"

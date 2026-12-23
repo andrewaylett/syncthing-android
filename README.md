@@ -12,14 +12,16 @@ native code and no subprocess.
 
 [puzzles-android](https://github.com/andrewaylett/puzzles-android) does the same with C code.
 
-The app is under construction, and does not yet include Syncthing. [AGENTS.md](AGENTS.md)
+The app is under construction, and does not yet include Syncthing. So far there is `:sqlite`, a
+Kotlin library around SQLite that is built in the same way, from C. [AGENTS.md](AGENTS.md)
 explains the design.
 
 ## Building
 
 Requirements:
 
-- Java 25 (Temurin), managed via [mise](https://mise.jdx.dev/) — see `mise.toml`.
+- [mise](https://mise.jdx.dev/), which installs the right Java, Go and Zig — see `mise.toml`. Zig is
+  used as a C compiler. Gradle runs `go` and `zig` from the `PATH`.
 - An Android SDK with platform 37 installed.
 
 ```sh
@@ -27,7 +29,8 @@ Requirements:
 ```
 
 `./gradlew build` runs the full check, including formatting, lint and tests.
-`./gradlew spotlessApply` fixes the formatting.
+`./gradlew spotlessApply` fixes the formatting. `./gradlew :sqlite:test` needs no Android SDK or
+device, as the library is plain JVM code.
 
 ## Conventions
 
