@@ -11,11 +11,11 @@ val sqliteWasm by tasks.registering(SqliteWasmTask::class) {
   defines =
     listOf(
       // vfs.c provides the operating system layer.
+      // Do not add SQLITE_DQS=0, though it is recommended: Syncthing has "" for an empty string.
       "SQLITE_OS_OTHER=1",
       "SQLITE_THREADSAFE=0",
       "SQLITE_DEFAULT_MEMSTATUS=0",
       "SQLITE_DEFAULT_WAL_SYNCHRONOUS=1",
-      "SQLITE_DQS=0",
       "SQLITE_LIKE_DOESNT_MATCH_BLOBS",
       "SQLITE_OMIT_DEPRECATED",
       "SQLITE_OMIT_LOAD_EXTENSION",
