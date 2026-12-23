@@ -20,6 +20,7 @@ import org.gradle.api.Project
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.bundling.Jar
 
 /**
@@ -39,6 +40,7 @@ class WasmPlugin : Plugin<Project> {
           wasmFile.set(extension.wasmFile)
           moduleName.set(extension.moduleName)
           moduleInterface.set(extension.moduleInterface)
+          interpreted.set(extension.interpreted)
           classesDirectory.set(layout.buildDirectory.dir("wasm/classes"))
           sourcesDirectory.set(layout.buildDirectory.dir("wasm/sources"))
           resourcesDirectory.set(layout.buildDirectory.dir("wasm/resources"))
@@ -66,4 +68,5 @@ abstract class WasmExtension {
   abstract val wasmFile: RegularFileProperty
   abstract val moduleName: Property<String>
   abstract val moduleInterface: Property<String>
+  abstract val interpreted: SetProperty<String>
 }

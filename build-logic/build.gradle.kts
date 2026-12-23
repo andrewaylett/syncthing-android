@@ -7,6 +7,7 @@ kotlin {
 }
 
 dependencies {
+  implementation(enforcedPlatform(libs.asm.bom))
   implementation(libs.endive.build.time.compiler)
   implementation(libs.endive.wasm)
   implementation(libs.javaparser.core)

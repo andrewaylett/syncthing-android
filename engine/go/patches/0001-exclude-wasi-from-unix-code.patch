@@ -1,0 +1,137 @@
+Exclude WASI from code that needs a real Unix
+
+Go treats wasip1 as "not Windows", so it is swept up by constraints that
+mean "Unix", in files that use system calls WASI has not got. Each has a
+counterpart for platforms that lack the feature, which serves instead, or
+gets one in ../files.
+---
+diff --git a/internal/db/olddb/backend/leveldb_backend.go b/internal/db/olddb/backend/leveldb_backend.go
+index c44eb28..a7dfd70 100644
+--- a/internal/db/olddb/backend/leveldb_backend.go
++++ b/internal/db/olddb/backend/leveldb_backend.go
+@@ -4,6 +4,8 @@
+ // License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ // You can obtain one at https://mozilla.org/MPL/2.0/.
+ 
++//go:build !wasip1
++
+ package backend
+ 
+ import (
+diff --git a/internal/db/olddb/backend/leveldb_open.go b/internal/db/olddb/backend/leveldb_open.go
+index 344426a..14c1448 100644
+--- a/internal/db/olddb/backend/leveldb_open.go
++++ b/internal/db/olddb/backend/leveldb_open.go
+@@ -4,6 +4,8 @@
+ // License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ // You can obtain one at https://mozilla.org/MPL/2.0/.
+ 
++//go:build !wasip1
++
+ package backend
+ 
+ import (
+diff --git a/lib/dialer/control_unix.go b/lib/dialer/control_unix.go
+index 822a8ed..8f3634e 100644
+--- a/lib/dialer/control_unix.go
++++ b/lib/dialer/control_unix.go
+@@ -4,7 +4,7 @@
+ // License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ // You can obtain one at https://mozilla.org/MPL/2.0/.
+ 
+-//go:build !solaris && !windows
++//go:build !solaris && !windows && !wasip1
+ 
+ package dialer
+ 
+diff --git a/lib/dialer/control_unsupported.go b/lib/dialer/control_unsupported.go
+index 2b94e70..f996ca5 100644
+--- a/lib/dialer/control_unsupported.go
++++ b/lib/dialer/control_unsupported.go
+@@ -4,7 +4,7 @@
+ // License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ // You can obtain one at https://mozilla.org/MPL/2.0/.
+ 
+-//go:build solaris
++//go:build solaris || wasip1
+ 
+ package dialer
+ 
+diff --git a/lib/fs/basicfs_xattr_unix.go b/lib/fs/basicfs_xattr_unix.go
+index ceec799..c711358 100644
+--- a/lib/fs/basicfs_xattr_unix.go
++++ b/lib/fs/basicfs_xattr_unix.go
+@@ -4,7 +4,7 @@
+ // License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ // You can obtain one at https://mozilla.org/MPL/2.0/.
+ 
+-//go:build !windows && !dragonfly && !illumos && !solaris && !openbsd
++//go:build !windows && !dragonfly && !illumos && !solaris && !openbsd && !wasip1
+ 
+ package fs
+ 
+diff --git a/lib/fs/basicfs_xattr_unsupported.go b/lib/fs/basicfs_xattr_unsupported.go
+index 95031ff..ef54e31 100644
+--- a/lib/fs/basicfs_xattr_unsupported.go
++++ b/lib/fs/basicfs_xattr_unsupported.go
+@@ -4,7 +4,7 @@
+ // License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ // You can obtain one at https://mozilla.org/MPL/2.0/.
+ 
+-//go:build windows || dragonfly || illumos || solaris || openbsd
++//go:build windows || dragonfly || illumos || solaris || openbsd || wasip1
+ 
+ package fs
+ 
+diff --git a/lib/osutil/lowprio_noop.go b/lib/osutil/lowprio_noop.go
+index e6ae363..754cdc4 100644
+--- a/lib/osutil/lowprio_noop.go
++++ b/lib/osutil/lowprio_noop.go
+@@ -4,7 +4,7 @@
+ // License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ // You can obtain one at https://mozilla.org/MPL/2.0/.
+ 
+-//go:build ios
++//go:build ios || wasip1
+ 
+ package osutil
+ 
+diff --git a/lib/osutil/lowprio_unix.go b/lib/osutil/lowprio_unix.go
+index e5b21b7..afa6f84 100644
+--- a/lib/osutil/lowprio_unix.go
++++ b/lib/osutil/lowprio_unix.go
+@@ -4,7 +4,7 @@
+ // License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ // You can obtain one at https://mozilla.org/MPL/2.0/.
+ 
+-//go:build (!windows && !linux && !ios) || android
++//go:build ((!windows && !linux && !ios) || android) && !wasip1
+ 
+ package osutil
+ 
+diff --git a/lib/osutil/rlimit_unix.go b/lib/osutil/rlimit_unix.go
+index ab439f4..dad8d83 100644
+--- a/lib/osutil/rlimit_unix.go
++++ b/lib/osutil/rlimit_unix.go
+@@ -4,7 +4,7 @@
+ // License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ // You can obtain one at https://mozilla.org/MPL/2.0/.
+ 
+-//go:build !windows
++//go:build !windows && !wasip1
+ 
+ package osutil
+ 
+diff --git a/lib/ur/memsize_unimpl.go b/lib/ur/memsize_unimpl.go
+index 4480979..dec3d05 100644
+--- a/lib/ur/memsize_unimpl.go
++++ b/lib/ur/memsize_unimpl.go
+@@ -4,7 +4,7 @@
+ // License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ // You can obtain one at https://mozilla.org/MPL/2.0/.
+ 
+-//go:build freebsd || openbsd || dragonfly
++//go:build freebsd || openbsd || dragonfly || wasip1
+ 
+ package ur
+ 

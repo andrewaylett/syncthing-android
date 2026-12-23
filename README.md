@@ -12,9 +12,13 @@ native code and no subprocess.
 
 [puzzles-android](https://github.com/andrewaylett/puzzles-android) does the same with C code.
 
-The app is under construction, and does not yet include Syncthing. So far there is `:sqlite`, a
-Kotlin library around SQLite that is built in the same way, from C. [AGENTS.md](AGENTS.md)
-explains the design.
+The app is under construction, and cannot yet run Syncthing. What there is so far:
+
+- `:engine` builds Syncthing and runs it on a JVM. It has no network yet.
+- `:sqlite` is a Kotlin library around SQLite, built in the same way from C. Syncthing uses it for
+  its database.
+
+[AGENTS.md](AGENTS.md) explains the design.
 
 ## Building
 
@@ -30,7 +34,23 @@ Requirements:
 
 `./gradlew build` runs the full check, including formatting, lint and tests.
 `./gradlew spotlessApply` fixes the formatting. `./gradlew :sqlite:test` needs no Android SDK or
-device, as the library is plain JVM code.
+device, and nor does `./gradlew :engine:test`, as both are plain JVM code.
+
+Building `:engine` fetches Syncthing's source from GitHub, and takes a few minutes and several
+gigabytes of memory. The result is cached.
+
+### Changing how Syncthing is built
+
+`engine/go` holds everything that differs from upstream:
+
+| Path | Contents |
+| --- | --- |
+| `upstream.properties` | The version and commit to build |
+| `patches/` | Changes to existing files, applied in order |
+| `files/` | New files, copied over the source tree |
+
+The patched source is in `engine/build/syncthing/source`. If a patch no longer applies to a new
+version, change the code there and write the patch out again with `git diff`.
 
 ## Conventions
 
@@ -43,3 +63,4 @@ device, as the library is plain JVM code.
 ## Licence
 
 This app's own code is licensed under the Apache License, Version 2.0 — see [LICENSE](LICENSE).
+[NOTICE](NOTICE) lists the licences of what it is built from.
