@@ -29,6 +29,13 @@ android {
     compose = true
   }
 
+  packaging {
+    resources {
+      // Each of Endive's jars lists the licences of what it uses, under the same name.
+      merges += "THIRD-PARTY.txt"
+    }
+  }
+
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
