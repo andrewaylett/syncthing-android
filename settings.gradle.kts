@@ -1,6 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
 pluginManagement {
+  includeBuild("build-logic")
   repositories {
     google()
     mavenCentral()
@@ -18,4 +19,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "syncthing-android"
 
+include(":sqlite")
 include(":app")
