@@ -106,7 +106,11 @@ func run(ctx context.Context) (svcutil.ExitStatus, error) {
 		return 0, err
 	}
 	status := app.Wait()
-	return status, app.Error()
+	if status == svcutil.ExitError {
+		return status, app.Error()
+	}
+	// Anything else also has an error, which is that somebody asked it to stop.
+	return status, nil
 }
 
 // secureGUI makes sure that the REST API needs credentials. Every app on the device can connect to

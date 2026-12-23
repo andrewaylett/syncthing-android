@@ -69,6 +69,30 @@ source tree, because its `go.mod` has `replace` directives and they only apply t
 - **The GUI always gets a password.** On Android, every other app can connect to a port on the
   loopback address, so "only listening locally" protects nothing.
 
+## The network
+
+WASI has no way to open a socket, so Go's `net` package has an in-process fake there. It is
+convincing: Syncthing starts, and reports that it is listening.
+
+`engine/go/goroot` changes Go's standard library so that WASI counts as Unix as far as `net` goes,
+with the system calls below it imported from the host. It is applied with `go build -overlay`, so
+the installed Go is untouched. Changing the bottom layer means that everything above it is the usual
+code, and that no library has to know.
+
+- **There is one thread, so nothing may block it** except `poll_oneoff`, which Go calls when it has
+  nothing else to do. Every socket is non-blocking, and `Network.poll` waits on all of them at once
+  with a `Selector`.
+- **Looking up a name is a file descriptor.** Java can only do that by blocking, so it happens on
+  another thread, and the descriptor becomes readable when it is done. Go's own resolver is no use,
+  because Android does not say where the DNS servers are.
+- **Go is told that there is always IPv6.** Where there is not, `DatagramSocket` falls back.
+- **What is missing:** control messages, setting the timing of TCP keep-alives, sharing a port
+  between sockets, and joining multicast groups. So local discovery is over IPv4 only, where it uses
+  broadcasts.
+
+Syncthing does not always report failures. A scan that cannot write to the database looks like one
+that found nothing. If something quietly does not happen, look at what the host returned.
+
 ## Decisions
 
 - **`minSdk` is 30.** Syncthing needs ordinary paths to the user's files. From Android 11 that means

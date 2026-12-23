@@ -8,6 +8,7 @@ plugins {
 val syncthingWasm by tasks.registering(SyncthingWasmTask::class) {
   goDirectory = layout.projectDirectory.dir("go")
   checkout = layout.buildDirectory.dir("syncthing/source")
+  goOverlay = layout.buildDirectory.dir("syncthing/go")
   wasmFile = layout.buildDirectory.file("syncthing/syncthing.wasm")
   buildTags =
     listOf(
@@ -51,4 +52,6 @@ dependencies {
 
 tasks.test {
   useJUnitPlatform()
+  // Enough for two Syncthings.
+  maxHeapSize = "2g"
 }

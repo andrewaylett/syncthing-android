@@ -130,10 +130,14 @@ internal class SqliteHost(
   }
 }
 
-/** Numbers standing in for objects that WASM code cannot hold. Zero is never one of them. */
-internal class Handles<T : Any> {
+/** Numbers, from [first] up, standing in for objects that WASM code cannot hold. */
+internal class Handles<T : Any>(
+  first: Int = 1,
+) {
   private val objects = HashMap<Int, T>()
-  private var next = 1
+  private var next = first
+
+  val values: Collection<T> get() = objects.values
 
   fun add(value: T): Int {
     // Not reusing numbers means that using a stale one is an error rather than a mix-up.
@@ -142,7 +146,9 @@ internal class Handles<T : Any> {
     return handle
   }
 
-  operator fun get(handle: Int): T = checkNotNull(objects[handle]) { "no such handle: $handle" }
+  fun find(handle: Int): T? = objects[handle]
+
+  operator fun get(handle: Int): T = checkNotNull(find(handle)) { "no such handle: $handle" }
 
   fun remove(handle: Int): T = get(handle).also { objects.remove(handle) }
 }
