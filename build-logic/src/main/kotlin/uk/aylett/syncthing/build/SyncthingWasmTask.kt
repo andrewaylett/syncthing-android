@@ -146,7 +146,8 @@ abstract class SyncthingWasmTask : DefaultTask() {
     }
     val files = changes.resolve("files")
     files.copyRecursively(directory, overwrite = true)
-    changed += files.walk().filter(File::isFile).map { it.relativeTo(files).invariantSeparatorsPath }
+    changed +=
+      files.walk().filter(File::isFile).map { it.relativeTo(files).invariantSeparatorsPath }
 
     val replacements =
       changed.associate { path ->
