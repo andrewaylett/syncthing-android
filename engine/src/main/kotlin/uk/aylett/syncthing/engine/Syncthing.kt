@@ -67,25 +67,34 @@ class Syncthing(
 
     return WasiPreview1.builder().withOptions(options).build().use { wasi ->
       Sqlite(home).use { sqlite ->
-        val instance =
-          Instance
-            .builder(SyncthingModule.load())
-            .withMachineFactory(SyncthingModule::create)
-            .withImportValues(
-              ImportValues
-                .builder()
-                .addFunction(*wasi.toHostFunctions())
-                .addFunction(*SqliteHost(sqlite).functions)
-                .build(),
-            ).withStart(false)
-            .build()
-        try {
-          instance.export("_start").apply()
-          0
-        } catch (e: WasiExitException) {
-          e.exitCode()
+        Network().use { network ->
+          val sockets = SocketHost(network)
+          val imports =
+            ImportValues
+              .builder()
+              .addFunction(*sockets.extend(wasi.toHostFunctions()))
+              .addFunction(*sockets.functions)
+              .addFunction(*SqliteHost(sqlite).functions)
+              .build()
+          start(imports)
         }
       }
+    }
+  }
+
+  private fun start(imports: ImportValues): Int {
+    val instance =
+      Instance
+        .builder(SyncthingModule.load())
+        .withMachineFactory(SyncthingModule::create)
+        .withImportValues(imports)
+        .withStart(false)
+        .build()
+    return try {
+      instance.export("_start").apply()
+      0
+    } catch (e: WasiExitException) {
+      e.exitCode()
     }
   }
 

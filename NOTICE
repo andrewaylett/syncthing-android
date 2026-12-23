@@ -10,6 +10,11 @@ Syncthing <https://syncthing.net/>
   engine/go/upstream.properties, with the changes in engine/go/patches and engine/go/files.
   The patches are under the same licence as the files that they change.
 
+Go <https://go.dev/>
+  Copyright 2009 The Go Authors.
+  BSD 3-clause licence <https://go.dev/LICENSE>.
+  Its runtime and standard library are part of Syncthing, with the changes in engine/go/goroot.
+
 SQLite <https://sqlite.org/>
   In the public domain.
 

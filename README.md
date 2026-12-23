@@ -14,7 +14,7 @@ native code and no subprocess.
 
 The app is under construction, and cannot yet run Syncthing. What there is so far:
 
-- `:engine` builds Syncthing and runs it on a JVM. It has no network yet.
+- `:engine` builds Syncthing and runs it on a JVM, where it can synchronise with other devices.
 - `:sqlite` is a Kotlin library around SQLite, built in the same way from C. Syncthing uses it for
   its database.
 
@@ -48,9 +48,11 @@ gigabytes of memory. The result is cached.
 | `upstream.properties` | The version and commit to build |
 | `patches/` | Changes to existing files, applied in order |
 | `files/` | New files, copied over the source tree |
+| `goroot/patches/`, `goroot/files/` | The same, but for Go's standard library |
 
 The patched source is in `engine/build/syncthing/source`. If a patch no longer applies to a new
-version, change the code there and write the patch out again with `git diff`.
+version, change the code there and write the patch out again with `git diff`. Go's files are in
+`engine/build/syncthing/go`, and their patch may need the same after an update to Go.
 
 ## Conventions
 

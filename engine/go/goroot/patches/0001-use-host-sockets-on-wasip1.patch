@@ -1,0 +1,321 @@
+diff --git a/src/internal/poll/sockopt.go b/src/internal/poll/sockopt.go
+index a87a9e6..270fd38 100644
+--- a/src/internal/poll/sockopt.go
++++ b/src/internal/poll/sockopt.go
+@@ -2,7 +2,7 @@
+ // Use of this source code is governed by a BSD-style
+ // license that can be found in the LICENSE file.
+ 
+-//go:build unix || windows
++//go:build unix || wasip1 || windows
+ 
+ package poll
+ 
+diff --git a/src/net/cgo_stub.go b/src/net/cgo_stub.go
+index 640f5a4..1821056 100644
+--- a/src/net/cgo_stub.go
++++ b/src/net/cgo_stub.go
+@@ -9,7 +9,7 @@
+ //   (Darwin always provides the cgo functions, in cgo_unix_syscall.go)
+ // - on wasip1, where cgo is never available
+ 
+-//go:build (netgo && unix) || (unix && !cgo && !darwin) || js || wasip1
++//go:build (netgo && unix) || (unix && !cgo && !darwin) || js
+ 
+ package net
+ 
+diff --git a/src/net/conf.go b/src/net/conf.go
+index 92c5618..05fb67b 100644
+--- a/src/net/conf.go
++++ b/src/net/conf.go
+@@ -172,7 +172,7 @@ func goosPrefersCgo() bool {
+ 	// systems did not support the go resolver.
+ 	// Keep it this way for better compatibility.
+ 	// Perhaps we can revisit this some day.
+-	case "windows", "plan9":
++	case "windows", "plan9", "wasip1":
+ 		return true
+ 
+ 	// Darwin pops up annoying dialog boxes if programs try to
+diff --git a/src/net/fd_fake.go b/src/net/fd_fake.go
+index 946805a..4f87599 100644
+--- a/src/net/fd_fake.go
++++ b/src/net/fd_fake.go
+@@ -2,7 +2,7 @@
+ // Use of this source code is governed by a BSD-style
+ // license that can be found in the LICENSE file.
+ 
+-//go:build js || wasip1
++//go:build js
+ 
+ package net
+ 
+diff --git a/src/net/fd_posix.go b/src/net/fd_posix.go
+index 023cd53..de786e9 100644
+--- a/src/net/fd_posix.go
++++ b/src/net/fd_posix.go
+@@ -2,7 +2,7 @@
+ // Use of this source code is governed by a BSD-style
+ // license that can be found in the LICENSE file.
+ 
+-//go:build unix || windows
++//go:build unix || wasip1 || windows
+ 
+ package net
+ 
+diff --git a/src/net/fd_unix.go b/src/net/fd_unix.go
+index e16eeab..9f20a5e 100644
+--- a/src/net/fd_unix.go
++++ b/src/net/fd_unix.go
+@@ -2,7 +2,7 @@
+ // Use of this source code is governed by a BSD-style
+ // license that can be found in the LICENSE file.
+ 
+-//go:build unix
++//go:build unix || wasip1
+ 
+ package net
+ 
+diff --git a/src/net/fd_wasip1.go b/src/net/fd_wasip1.go
+deleted file mode 100644
+index d50effc..0000000
+--- a/src/net/fd_wasip1.go
++++ /dev/null
+@@ -1,25 +0,0 @@
+-// Copyright 2023 The Go Authors. All rights reserved.
+-// Use of this source code is governed by a BSD-style
+-// license that can be found in the LICENSE file.
+-
+-//go:build wasip1
+-
+-package net
+-
+-import (
+-	"syscall"
+-)
+-
+-func (fd *netFD) closeRead() error {
+-	if fd.fakeNetFD != nil {
+-		return fd.fakeNetFD.closeRead()
+-	}
+-	return fd.shutdown(syscall.SHUT_RD)
+-}
+-
+-func (fd *netFD) closeWrite() error {
+-	if fd.fakeNetFD != nil {
+-		return fd.fakeNetFD.closeWrite()
+-	}
+-	return fd.shutdown(syscall.SHUT_WR)
+-}
+diff --git a/src/net/file_stub.go b/src/net/file_stub.go
+index 6fd3eec..c4d7a62 100644
+--- a/src/net/file_stub.go
++++ b/src/net/file_stub.go
+@@ -2,7 +2,7 @@
+ // Use of this source code is governed by a BSD-style
+ // license that can be found in the LICENSE file.
+ 
+-//go:build js
++//go:build js || wasip1
+ 
+ package net
+ 
+diff --git a/src/net/file_wasip1.go b/src/net/file_wasip1.go
+deleted file mode 100644
+index a3624ef..0000000
+--- a/src/net/file_wasip1.go
++++ /dev/null
+@@ -1,102 +0,0 @@
+-// Copyright 2023 The Go Authors. All rights reserved.
+-// Use of this source code is governed by a BSD-style
+-// license that can be found in the LICENSE file.
+-
+-//go:build wasip1
+-
+-package net
+-
+-import (
+-	"os"
+-	"syscall"
+-	_ "unsafe" // for go:linkname
+-)
+-
+-func fileListener(f *os.File) (Listener, error) {
+-	filetype, err := fd_fdstat_get_type(f.PollFD().Sysfd)
+-	if err != nil {
+-		return nil, err
+-	}
+-	net, err := fileListenNet(filetype)
+-	if err != nil {
+-		return nil, err
+-	}
+-	pfd := f.PollFD().Copy()
+-	fd := newPollFD(net, pfd)
+-	if err := fd.init(); err != nil {
+-		pfd.Close()
+-		return nil, err
+-	}
+-	return newFileListener(fd), nil
+-}
+-
+-func fileConn(f *os.File) (Conn, error) {
+-	filetype, err := fd_fdstat_get_type(f.PollFD().Sysfd)
+-	if err != nil {
+-		return nil, err
+-	}
+-	net, err := fileConnNet(filetype)
+-	if err != nil {
+-		return nil, err
+-	}
+-	pfd := f.PollFD().Copy()
+-	fd := newPollFD(net, pfd)
+-	if err := fd.init(); err != nil {
+-		pfd.Close()
+-		return nil, err
+-	}
+-	return newFileConn(fd), nil
+-}
+-
+-func filePacketConn(f *os.File) (PacketConn, error) {
+-	return nil, syscall.ENOPROTOOPT
+-}
+-
+-func fileListenNet(filetype syscall.Filetype) (string, error) {
+-	switch filetype {
+-	case syscall.FILETYPE_SOCKET_STREAM:
+-		return "tcp", nil
+-	case syscall.FILETYPE_SOCKET_DGRAM:
+-		return "", syscall.EOPNOTSUPP
+-	default:
+-		return "", syscall.ENOTSOCK
+-	}
+-}
+-
+-func fileConnNet(filetype syscall.Filetype) (string, error) {
+-	switch filetype {
+-	case syscall.FILETYPE_SOCKET_STREAM:
+-		return "tcp", nil
+-	case syscall.FILETYPE_SOCKET_DGRAM:
+-		return "udp", nil
+-	default:
+-		return "", syscall.ENOTSOCK
+-	}
+-}
+-
+-func newFileListener(fd *netFD) Listener {
+-	switch fd.net {
+-	case "tcp":
+-		return &TCPListener{fd: fd}
+-	default:
+-		panic("unsupported network for file listener: " + fd.net)
+-	}
+-}
+-
+-func newFileConn(fd *netFD) Conn {
+-	switch fd.net {
+-	case "tcp":
+-		return &TCPConn{conn{fd: fd}}
+-	case "udp":
+-		return &UDPConn{conn{fd: fd}}
+-	default:
+-		panic("unsupported network for file connection: " + fd.net)
+-	}
+-}
+-
+-// This helper is implemented in the syscall package. It means we don't have
+-// to redefine the fd_fdstat_get host import or the fdstat struct it
+-// populates.
+-//
+-//go:linkname fd_fdstat_get_type syscall.fd_fdstat_get_type
+-func fd_fdstat_get_type(fd int) (uint8, error)
+diff --git a/src/net/interface_stub.go b/src/net/interface_stub.go
+index 4c280c6..0234eec 100644
+--- a/src/net/interface_stub.go
++++ b/src/net/interface_stub.go
+@@ -2,7 +2,7 @@
+ // Use of this source code is governed by a BSD-style
+ // license that can be found in the LICENSE file.
+ 
+-//go:build js || wasip1
++//go:build js
+ 
+ package net
+ 
+diff --git a/src/net/net_fake.go b/src/net/net_fake.go
+index cc35d90..0a13ad2 100644
+--- a/src/net/net_fake.go
++++ b/src/net/net_fake.go
+@@ -5,7 +5,7 @@
+ // Fake networking for js/wasm and wasip1/wasm.
+ // It is intended to allow tests of other package to pass.
+ 
+-//go:build js || wasip1
++//go:build js
+ 
+ package net
+ 
+diff --git a/src/net/sock_posix.go b/src/net/sock_posix.go
+index cc812e3..b6dc02c 100644
+--- a/src/net/sock_posix.go
++++ b/src/net/sock_posix.go
+@@ -2,7 +2,7 @@
+ // Use of this source code is governed by a BSD-style
+ // license that can be found in the LICENSE file.
+ 
+-//go:build unix || windows
++//go:build unix || wasip1 || windows
+ 
+ package net
+ 
+diff --git a/src/net/sockopt_fake.go b/src/net/sockopt_fake.go
+index 9d9f7ea..c09288f 100644
+--- a/src/net/sockopt_fake.go
++++ b/src/net/sockopt_fake.go
+@@ -2,7 +2,7 @@
+ // Use of this source code is governed by a BSD-style
+ // license that can be found in the LICENSE file.
+ 
+-//go:build js || wasip1
++//go:build js
+ 
+ package net
+ 
+diff --git a/src/net/sockopt_posix.go b/src/net/sockopt_posix.go
+index 2452f06..86383dd 100644
+--- a/src/net/sockopt_posix.go
++++ b/src/net/sockopt_posix.go
+@@ -2,7 +2,7 @@
+ // Use of this source code is governed by a BSD-style
+ // license that can be found in the LICENSE file.
+ 
+-//go:build unix || windows
++//go:build unix || wasip1 || windows
+ 
+ package net
+ 
+diff --git a/src/net/tcpsockopt_stub.go b/src/net/tcpsockopt_stub.go
+index b789e0a..5a5ecbe 100644
+--- a/src/net/tcpsockopt_stub.go
++++ b/src/net/tcpsockopt_stub.go
+@@ -2,7 +2,7 @@
+ // Use of this source code is governed by a BSD-style
+ // license that can be found in the LICENSE file.
+ 
+-//go:build js || wasip1
++//go:build js
+ 
+ package net
+ 
+diff --git a/src/syscall/net_fake.go b/src/syscall/net_fake.go
+index 549f2be..3d29187 100644
+--- a/src/syscall/net_fake.go
++++ b/src/syscall/net_fake.go
+@@ -4,7 +4,7 @@
+ 
+ // Fake networking for js/wasm and wasip1/wasm.
+ 
+-//go:build js || wasip1
++//go:build js
+ 
+ package syscall
+ 

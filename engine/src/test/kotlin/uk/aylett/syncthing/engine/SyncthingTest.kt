@@ -15,46 +15,56 @@
  */
 package uk.aylett.syncthing.engine
 
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.io.CleanupMode
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
+import kotlin.io.path.deleteExisting
 import kotlin.io.path.exists
+import kotlin.io.path.readBytes
+import kotlin.io.path.writeBytes
+import kotlin.random.Random
 
 class SyncthingTest {
-  // Syncthing is still running when the test ends: only the REST API can stop it, and that needs a
-  // network.
-  @TempDir(cleanup = CleanupMode.NEVER)
-  lateinit var home: Path
+  @TempDir
+  lateinit var directory: Path
 
   @Test
-  fun `starts up, and creates its keys, configuration and database`() {
-    val lines = LinkedBlockingQueue<String>()
-    val syncthing =
-      Syncthing(
-        home = home,
-        folders = emptyList(),
-        guiAddress = "127.0.0.1:8384",
-        apiKey = "test",
-        log = { lines.add(it) },
-      )
-    Syncthing
-      .thread { lines.add("exited with status ${syncthing.run()}") }
-      .apply { isDaemon = true }
-      .start()
-
-    val seen = mutableListOf<String>()
-    while (seen.lastOrNull()?.contains("GUI and API listening") != true) {
-      val line = lines.poll(2, TimeUnit.MINUTES) ?: fail("timed out: ${seen.joinToString("\n")}")
-      seen += line
-      if ("exited with" in line) fail<Unit>(seen.joinToString("\n"))
-    }
+  fun `starts, keeps its identity when restarted, and stops when asked`() {
+    val first = Node(directory)
+    val id = first.id
     for (file in listOf("key.pem", "cert.pem", "config.xml", "index-v2/main.db")) {
-      assertTrue(home.resolve(file).exists(), file)
+      assertTrue(first.home.resolve(file).exists(), file)
     }
+    assertEquals(0, first.shutDown())
+
+    val second = Node(directory)
+    assertEquals(id, second.id)
+    assertEquals(0, second.shutDown())
+  }
+
+  @Test
+  fun `two of them synchronise a folder`() {
+    val (a, b) = listOf("a", "b").map { Node(directory.resolve(it)) }
+    a.shareWith(b)
+    b.shareWith(a)
+
+    // Big enough to be split into blocks.
+    val content = Random(1).nextBytes(3_000_000)
+    a.folder.resolve("from a").writeBytes(content)
+    a.scan()
+    val arrived = b.folder.resolve("from a")
+    b.await("a file from a") { arrived.exists() }
+    assertArrayEquals(content, arrived.readBytes())
+
+    arrived.deleteExisting()
+    b.folder.resolve("from b").writeBytes(content.copyOf(1000))
+    b.scan()
+    a.await("a file from b") { a.folder.resolve("from b").exists() }
+    a.await("the deletion of the first file") { !a.folder.resolve("from a").exists() }
+
+    assertEquals(listOf(0, 0), listOf(a, b).map(Node::shutDown))
   }
 }
