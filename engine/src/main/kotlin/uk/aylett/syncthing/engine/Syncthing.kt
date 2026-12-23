@@ -51,6 +51,8 @@ class Syncthing(
   fun run(): Int {
     home.createDirectories()
     val output = LineOutputStream(log)
+    // Go's memory is on the Java heap, and never gets smaller. Without GOMEMLIMIT it would let garbage
+    // pile up until Java ran out. The limit is a soft one, so it leaves plenty of room.
     val options =
       WasiOptions
         .builder()
@@ -61,6 +63,7 @@ class Syncthing(
         .withEnvironment("STHOMEDIR", home.toString())
         .withEnvironment("STGUIADDRESS", guiAddress)
         .withEnvironment("STGUIAPIKEY", apiKey)
+        .withEnvironment("GOMEMLIMIT", (Runtime.getRuntime().maxMemory() / 2).toString())
         // Not `+`, which would add each element of the path, as a Path is a collection of Paths.
         .apply { folders.plusElement(home).forEach { withDirectory(it.toString(), it) } }
         .build()
