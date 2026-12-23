@@ -54,8 +54,7 @@ internal class Network : AutoCloseable {
   fun stream(descriptor: Int): StreamSocket =
     this[descriptor] as? StreamSocket ?: throw ErrnoException(Errno.NOTSUP)
 
-  fun lookUp(name: String): Int =
-    descriptors.add(NameLookup(name, lookups) { selector.wakeup() })
+  fun lookUp(name: String): Int = descriptors.add(NameLookup(name, lookups) { selector.wakeup() })
 
   fun close(descriptor: Int) {
     this[descriptor].close()
@@ -89,9 +88,15 @@ internal class Network : AutoCloseable {
           val operation = if (isWrite) target.writeOperation else target.readOperation
           operations.merge(target, operation, Int::or)
         }
-        is NameLookup -> isReady = isReady || target.isDone
+
+        is NameLookup -> {
+          isReady = isReady || target.isDone
+        }
+
         // Files are always ready.
-        null -> isReady = true
+        null -> {
+          isReady = true
+        }
       }
     }
     if (!watch(operations)) isReady = true
@@ -100,7 +105,9 @@ internal class Network : AutoCloseable {
     selected.clear()
     when {
       isReady || timeoutNanos == 0L -> selector.selectNow()
+
       timeoutNanos == null -> selector.select()
+
       // Rounded up, as zero would mean for ever.
       else -> selector.select(TimeUnit.NANOSECONDS.toMillis(timeoutNanos + NANOS_PER_MILLI - 1))
     }
@@ -112,10 +119,16 @@ internal class Network : AutoCloseable {
           val operation = if (isWrite) target.writeOperation else target.readOperation
           val key = target.channel.keyFor(selector)
           // A key that was not selected still has whatever was ready the last time that it was.
-          key == null || !key.isValid || key in selected && key.readyOps() and operation != 0
+          key == null || !key.isValid || (key in selected && key.readyOps() and operation != 0)
         }
-        is NameLookup -> target.isDone
-        null -> true
+
+        is NameLookup -> {
+          target.isDone
+        }
+
+        null -> {
+          true
+        }
       }
     }
   }
