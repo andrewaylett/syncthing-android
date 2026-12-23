@@ -7,8 +7,11 @@ repos:
 - repo: https://github.com/pre-commit/pre-commit-hooks
   rev: v6.0.0
   hooks:
+  # An empty context line in a patch is a single space.
   - id: trailing-whitespace
+    exclude_types: [diff]
   - id: end-of-file-fixer
+    exclude_types: [diff]
   - id: check-case-conflict
   - id: check-merge-conflict
   - id: check-yaml

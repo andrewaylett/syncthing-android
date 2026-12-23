@@ -1,7 +1,30 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "datasourceTemplate": "github-tags",
+      "depNameTemplate": "syncthing/syncthing",
+      "description": "The Syncthing release that the engine is built from",
+      "managerFilePatterns": [
+        "/^engine/go/upstream\\.properties$/"
+      ],
+      "matchStrings": [
+        "version=(?<currentValue>\\S+)\\s+commit=(?<currentDigest>[0-9a-f]{40})"
+      ]
+    }
+  ],
   "extends": [
     "config:recommended",
     "github>andrewaylett/renovate-config"
+  ],
+  "packageRules": [
+    {
+      "allowedVersions": "<9.11",
+      "description": "ASM 9.11 cannot write methods over 64KB, which Endive depends on",
+      "matchPackageNames": [
+        "org.ow2.asm:asm-bom"
+      ]
+    }
   ]
 }

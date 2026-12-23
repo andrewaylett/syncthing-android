@@ -16,12 +16,15 @@
 package uk.aylett.syncthing.build
 
 import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -29,6 +32,7 @@ import org.gradle.api.tasks.TaskAction
 import run.endive.build.time.compiler.Config
 import run.endive.build.time.compiler.Generator
 import run.endive.compiler.InterpreterFallback
+import run.endive.wasm.Parser
 
 /**
  * Translates a WASM module into JVM bytecode.
@@ -46,9 +50,21 @@ abstract class TranslateWasmTask : DefaultTask() {
   @get:Input
   abstract val moduleName: Property<String>
 
-  /** Fully-qualified prefix of the generated classes that wrap the module's exports. */
+  /**
+   * Fully-qualified prefix of the generated classes that wrap the module's exports. Leave it unset
+   * for none: Go imports some functions twice, which Endive turns into code that will not compile.
+   */
   @get:Input
+  @get:Optional
   abstract val moduleInterface: Property<String>
+
+  /**
+   * Names of functions that may be left to the interpreter, because they are too big for a JVM
+   * method and too rarely run for it to matter. Any other such function fails the build: it would
+   * be some fifty times slower, which is easy to miss.
+   */
+  @get:Input
+  abstract val interpreted: SetProperty<String>
 
   /** Translated function bodies. These are already bytecode, so are jarred, not compiled. */
   @get:OutputDirectory
@@ -73,18 +89,30 @@ abstract class TranslateWasmTask : DefaultTask() {
           .builder()
           .withWasmFile(wasmFile.get().asFile.toPath())
           .withName(moduleName.get())
-          .withModuleInterface(moduleInterface.get())
+          .withModuleInterface(moduleInterface.orNull)
           .withTargetClassFolder(classesDirectory.get().asFile.toPath())
           .withTargetSourceFolder(sourcesDirectory.get().asFile.toPath())
           .withTargetWasmFolder(resourcesDirectory.get().asFile.toPath())
-          // A function too big for a JVM method would otherwise be interpreted, which is some
-          // fifty times slower and easy to miss.
-          .withInterpreterFallback(InterpreterFallback.FAIL)
+          // We make our own mind up about these, below.
+          .withInterpreterFallback(InterpreterFallback.SILENT)
           .build(),
       )
-    val interpreted = generator.generateResources()
+    val fallbacks = generator.generateResources()
+    checkInterpreted(fallbacks)
     generator.generateSources()
-    generator.generateModuleInterface(moduleInterface.get())
-    generator.generateMetaWasm(interpreted)
+    moduleInterface.orNull?.let(generator::generateModuleInterface)
+    generator.generateMetaWasm(fallbacks)
+  }
+
+  private fun checkInterpreted(fallbacks: Set<Int>) {
+    if (fallbacks.isEmpty()) return
+    val names = Parser.parse(wasmFile.get().asFile).nameSection()
+    val unexpected =
+      fallbacks.map { names?.nameOfFunction(it) ?: "function $it" } - interpreted.get()
+    if (unexpected.isNotEmpty()) {
+      throw GradleException(
+        "These functions are too big to translate, and would be interpreted: $unexpected",
+      )
+    }
   }
 }

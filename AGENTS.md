@@ -45,6 +45,30 @@ odd, but it gets us a pinned, checksummed download that Renovate knows how to up
 Chicory, which puzzles-android uses. The API is the same but for the package name. We use it for its
 compiler, which can split a function that is too big for one JVM method.
 
+**ASM is held below 9.11**, though Endive asks for later. Endive writes a method first and splits it
+once it proves too big, and ASM 9.11 throws an `ArrayIndexOutOfBoundsException` from `readLabel` on
+the way.
+
+## How Syncthing is built
+
+`SyncthingWasmTask` fetches one commit of Syncthing, applies `engine/go/patches`, copies
+`engine/go/files` over the top, and builds `cmd/syncthing-wasm`. It has to be built inside its own
+source tree, because its `go.mod` has `replace` directives and they only apply to the main module.
+
+- **Patches only change build tags.** They stop files meant for Unix from being used for WASI. New
+  behaviour goes in new files, which do not conflict when upstream changes.
+- **We have our own `main`.** Upstream's is a command line with a monitor process that restarts a
+  child, and WASI has no processes. The host restarts Syncthing instead, when it exits with status 3.
+- **The database driver is `internal/hostsqlite`**, a `database/sql` driver whose calls are imports
+  serviced by `SqliteHost` using `:sqlite`. It retries when the database is busy by sleeping, which
+  lets the goroutine holding the lock run.
+- **protovalidate stays**, though it and the CEL interpreter below it are a tenth of the code. It
+  checks messages from other devices, so it is not ours to drop.
+- **A few functions are interpreted**, and `engine/build.gradle.kts` lists them. Each is a long run of
+  straight-line initialisation, called once. Anything else that needs interpreting fails the build.
+- **The GUI always gets a password.** On Android, every other app can connect to a port on the
+  loopback address, so "only listening locally" protects nothing.
+
 ## Decisions
 
 - **`minSdk` is 30.** Syncthing needs ordinary paths to the user's files. From Android 11 that means

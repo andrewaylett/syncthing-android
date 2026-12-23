@@ -20,6 +20,15 @@ ij_kotlin_allow_trailing_comma_on_call_site = true
 [*.py]
 indent_size = 4
 
+[*.go]
+indent_style = tab
+
+[*.patch]
+trim_trailing_whitespace = false
+insert_final_newline = unset
+indent_style = unset
+indent_size = unset
+
 [*.md]
 trim_trailing_whitespace = false
 

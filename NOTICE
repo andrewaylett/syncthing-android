@@ -1,0 +1,17 @@
+Syncthing WASM
+Copyright 2026 Andrew Aylett
+
+The app contains translated copies of these programs:
+
+Syncthing <https://syncthing.net/>
+  Copyright (C) 2014-2026 The Syncthing Authors.
+  Mozilla Public License, version 2.0 <https://mozilla.org/MPL/2.0/>.
+  The source is at <https://github.com/syncthing/syncthing>, at the commit named in
+  engine/go/upstream.properties, with the changes in engine/go/patches and engine/go/files.
+  The patches are under the same licence as the files that they change.
+
+SQLite <https://sqlite.org/>
+  In the public domain.
+
+Endive <https://github.com/bytecodealliance/endive>
+  Apache License, version 2.0.

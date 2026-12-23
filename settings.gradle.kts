@@ -20,4 +20,5 @@ dependencyResolutionManagement {
 rootProject.name = "syncthing-android"
 
 include(":sqlite")
+include(":engine")
 include(":app")
