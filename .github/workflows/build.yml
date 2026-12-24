@@ -78,7 +78,15 @@ jobs:
 
     # Gradle does not say, and would not mind if there were none.
     - name: List the tests that ran
-      run: grep -rh '<testcase' app/build/outputs/androidTest-results --include='TEST-*.xml'
+      if: always()
+      run: grep -rh -A 20 '<testcase' app/build/outputs/androidTest-results --include='TEST-*.xml'
+
+    - name: Show the log of what failed
+      if: failure()
+      run: |
+        find app/build/outputs/androidTest-results -name 'logcat-*.txt' -print0 |
+          xargs -0 grep -hE ' (Sync[a-zA-Z]*|TestRunner|AndroidRuntime|WM-WorkerWrapper) *:' |
+          tail -n 500
 
     # This includes the log, which says how long everything took.
     - name: Keep the results
