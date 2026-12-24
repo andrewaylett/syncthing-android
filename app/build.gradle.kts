@@ -4,6 +4,27 @@ plugins {
   alias(libs.plugins.kotlin.compose)
 }
 
+// Set by the release workflow, as YYYY.MMDD.N: the Nth release of that day, counting from 1.
+// Everything else, including any build made by hand, is a development build.
+val releaseVersion = providers.gradleProperty("releaseVersion").orNull
+
+// The build that the tests on a device run against. It is worth setting to `release`, because that is
+// what people install, but it is slower to build and harder to debug.
+val testedBuildType = providers.gradleProperty("testedBuildType").getOrElse("debug")
+
+/**
+ * Android only installs an update whose code is no lower than the installed one's, so this is the
+ * version's digits as YYYYMMDDNN. That stays under Android's limit of 2,100,000,000 until 2100.
+ */
+fun versionCodeOf(version: String): Int {
+  val match =
+    requireNotNull(Regex("""(20\d\d)\.([1-9]\d{2,3})\.([1-9]\d?)""").matchEntire(version)) {
+      "releaseVersion must be YYYY.MMDD.N, with N from 1 to 99, but was '$version'"
+    }
+  val (year, monthAndDay, number) = match.destructured
+  return (year + monthAndDay.padStart(4, '0') + number.padStart(2, '0')).toInt()
+}
+
 android {
   namespace = "uk.aylett.syncthing"
   compileSdk = 37
@@ -14,10 +35,12 @@ android {
     // there leaves one storage model to support rather than three.
     minSdk = 30
     targetSdk = 37
-    versionCode = 1
-    versionName = "0.1.0"
+    versionCode = releaseVersion?.let(::versionCodeOf) ?: 1
+    versionName = releaseVersion ?: "development"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
+
+  testBuildType = testedBuildType
 
   buildTypes {
     release {
@@ -27,6 +50,12 @@ android {
         getDefaultProguardFile("proguard-android-optimize.txt"),
         "proguard-rules.pro",
       )
+      if (testedBuildType == "release") {
+        // A device only accepts signed apps. The key that people's updates depend on is elsewhere.
+        signingConfig = signingConfigs.getByName("debug")
+        proguardFile("proguard-tested.pro")
+        testProguardFile("proguard-tests.pro")
+      }
     }
   }
 

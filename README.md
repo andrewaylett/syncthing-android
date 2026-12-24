@@ -70,7 +70,12 @@ Requirements:
 device, and nor does `./gradlew :engine:test`, as both are plain JVM code.
 
 `./gradlew :app:connectedDebugAndroidTest` runs Syncthing on a device or emulator. CI does that on
-the oldest version of Android that the app supports, and on a recent one.
+the oldest version of Android that the app supports, and on a recent one, but against the minified
+build that people install:
+
+```sh
+./gradlew -PtestedBuildType=release :app:connectedReleaseAndroidTest
+```
 
 Building `:engine` fetches Syncthing's source from GitHub, and takes a few minutes and several
 gigabytes of memory. The result is cached.
@@ -89,6 +94,63 @@ gigabytes of memory. The result is cached.
 The patched source is in `engine/build/syncthing/source`. If a patch no longer applies to a new
 version, change the code there and write the patch out again with `git diff`. Go's files are in
 `engine/build/syncthing/go`, and their patch may need the same after an update to Go.
+
+## Releases
+
+`.github/workflows/release.yml` runs on every push to `main`. If anything that goes into the app has
+changed since the last release, it builds a signed APK and publishes it as a
+[GitHub release](https://github.com/aylett/syncthing-android/releases).
+
+Releases are numbered by UTC date, `YYYY.MMDD.N`, where `N` counts that day's releases from 1. The
+month has no leading zero, so 5 January 2027 is `2027.105.1`, which keeps it valid Semantic
+Versioning. The same digits, with the zeros, make the `versionCode` (`YYYYMMDDNN`). Anything built by
+hand has the version `development` and `versionCode` 1.
+
+Each release carries a [Packslip](https://packslip.dev/) manifest, `packslip.sigstore.json`, signed by
+the workflow itself, so there is no key to look after. It lets an installer such as
+[Packslip Store](https://github.com/andrewaylett/packslip-store) find the APK, given only
+`github.com/aylett/syncthing-android`, and check that it came from here. To check one by hand:
+
+```sh
+packslip verify packslip.sigstore.json --artifact syncthing-wasm.apk
+```
+
+### Setting up the signing key
+
+The key lives in a GitHub environment called `release`, which only `main` may deploy to and only the
+job that signs the APK uses, so the rest of the build cannot read it. Until the environment has both
+of these secrets, the workflow warns and releases nothing:
+
+| Secret | Value |
+| --- | --- |
+| `RELEASE_KEYSTORE_BASE64` | A PKCS#12 keystore holding one key, base64-encoded |
+| `RELEASE_KEYSTORE_PASSWORD` | Its password |
+
+To create the environment, before the workflow first runs (GitHub otherwise creates it itself, open
+to every branch):
+
+```sh
+gh api -X PUT repos/aylett/syncthing-android/environments/release \
+  -F 'deployment_branch_policy[protected_branches]=false' \
+  -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST repos/aylett/syncthing-android/environments/release/deployment-branch-policies \
+  -f name=main
+```
+
+Then the key. `keytool` and the second `gh secret set` both ask for the password:
+
+```sh
+keytool -genkeypair -keystore ~/syncthing-wasm-release.p12 -storetype PKCS12 \
+  -alias syncthing-wasm -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=Syncthing WASM"
+base64 < ~/syncthing-wasm-release.p12 |
+  gh secret set --repo aylett/syncthing-android --env release RELEASE_KEYSTORE_BASE64
+gh secret set --repo aylett/syncthing-android --env release RELEASE_KEYSTORE_PASSWORD
+```
+
+Back up the keystore and its password. Android only accepts an update signed with the same key as
+the installed app. Without it, every user must uninstall to update, and that loses Syncthing's
+settings and the device's identity. For the same reason, a release cannot be installed over a debug
+build.
 
 ## Conventions
 
