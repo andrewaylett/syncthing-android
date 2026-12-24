@@ -1,0 +1,10 @@
+# What the packslip action in release.yml cannot work out about the APK for itself. The action
+# supplies the project, version and URLs.
+
+[[artifact]]
+path = "dist/syncthing-wasm.apk"
+# Our name for it: Packslip's vocabulary has no Android formats, but lets a publisher add one.
+format = "apk"
+os = "android"
+# There is no native code, so a single APK runs on every architecture.
+arch = "any"
