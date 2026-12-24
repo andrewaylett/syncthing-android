@@ -36,7 +36,7 @@ repos:
     exclude_types:
     - kotlin
 
-- repo: https://github.com/jdx/jactionlint
+- repo: https://github.com/jdx/arbitre
   rev: v3.1.0
   hooks:
   - id: jactionlint
