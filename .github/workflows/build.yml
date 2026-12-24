@@ -1,9 +1,13 @@
 name: Build
 
 on:
+  # The merge queue has already tested this commit, but only a run on main saves Gradle's cache.
   push:
     branches: [main]
   pull_request:
+  # The merge queue waits for the required checks to report on this event too.
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
