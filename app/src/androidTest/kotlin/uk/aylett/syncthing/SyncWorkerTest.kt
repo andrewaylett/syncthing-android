@@ -21,17 +21,15 @@ import android.os.PowerManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.ListenableWorker.Result
-import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import uk.aylett.syncthing.engine.SyncthingRunner.State
@@ -45,41 +43,10 @@ import kotlin.time.Duration.Companion.minutes
  */
 @RunWith(AndroidJUnit4::class)
 class SyncWorkerTest {
-  private val app =
-    InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
-      as SyncthingApplication
+  @get:Rule
+  val syncthing = SyncthingRule()
 
-  // Not in shared storage, which needs a permission that tests cannot easily have.
-  private val folder = File(app.home, "folder")
-
-  @Before
-  fun configure() {
-    // Starting the app scheduled some, which would get in the way.
-    WorkManager
-      .getInstance(app)
-      .cancelAllWork()
-      .result
-      .get()
-    runBlocking { await { it == State.Stopped } }
-    app.home.deleteRecursively()
-    folder.mkdirs()
-    // Written before starting, so as never to use the public servers.
-    File(app.home, "config.xml").writeText(
-      """
-      <configuration version="52">
-        <options>
-          <listenAddress>tcp://127.0.0.1:22000</listenAddress>
-          <globalAnnounceEnabled>false</globalAnnounceEnabled>
-          <localAnnounceEnabled>false</localAnnounceEnabled>
-          <relaysEnabled>false</relaysEnabled>
-          <natEnabled>false</natEnabled>
-          <crashReportingEnabled>false</crashReportingEnabled>
-          <urAccepted>-1</urAccepted>
-        </options>
-      </configuration>
-      """,
-    )
-  }
+  private val app = syncthing.app
 
   @After
   fun stopSavingPower() {
@@ -91,17 +58,17 @@ class SyncWorkerTest {
   fun scansAndStops() {
     runBlocking {
       addFolder()
-      File(folder, "file").writeBytes(ByteArray(FILE_BYTES) { it.toByte() })
+      File(syncthing.folder, "file").writeBytes(ByteArray(FILE_BYTES) { it.toByte() })
 
       val result = async { worker().doWork() }
-      val api = awaitRunning()
+      val api = syncthing.awaitRunning()
       withTimeout(5.minutes) {
         while (""""localBytes": $FILE_BYTES""" !in api.get("db/status?folder=test")) {
           delay(200.milliseconds)
         }
       }
       assertEquals(Result.success(), result.await())
-      await { it == State.Stopped }
+      syncthing.await { it == State.Stopped }
     }
   }
 
@@ -109,10 +76,10 @@ class SyncWorkerTest {
   fun stopsWhenSavingPower() {
     runBlocking {
       val result = async { worker().doWork() }
-      awaitRunning()
+      syncthing.awaitRunning()
       savePower()
       assertEquals(Result.success(), withTimeout(1.minutes) { result.await() })
-      await { it == State.Stopped }
+      syncthing.await { it == State.Stopped }
 
       assertEquals(Result.success(), worker().doWork())
       assertEquals(State.Stopped, app.runner.state.value)
@@ -137,11 +104,11 @@ class SyncWorkerTest {
 
   private suspend fun addFolder() {
     app.runner.start(this)
-    val api = awaitRunning()
-    api.post("config/folders", """{"id": "test", "path": "$folder"}""")
+    val api = syncthing.awaitRunning()
+    api.post("config/folders", """{"id": "test", "path": "${syncthing.folder}"}""")
     assertTrue(api.logIn(app.guiPassword).isNotEmpty())
     app.runner.stop(this)
-    await { it == State.Stopped }
+    syncthing.await { it == State.Stopped }
   }
 
   private fun shell(command: String) {
@@ -150,15 +117,6 @@ class SyncWorkerTest {
     // It has not finished until there is no more of this.
     ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
   }
-
-  private suspend fun awaitRunning() = (await { it is State.Running } as State.Running).api
-
-  private suspend fun await(condition: (State) -> Boolean): State =
-    withTimeout(10.minutes) {
-      val state = app.runner.state.first { condition(it) || it is State.Failed }
-      check(condition(state)) { state.toString() }
-      state
-    }
 
   private companion object {
     const val FILE_BYTES = 1_000_000

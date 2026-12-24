@@ -1,0 +1,16 @@
+{
+  "description": "Syncthing's database, translated from C.",
+  "developers": [
+    {
+      "name": "The SQLite developers",
+      "organisationUrl": "https://sqlite.org/"
+    }
+  ],
+  "licenses": [
+    "sqlite-public-domain"
+  ],
+  "name": "SQLite",
+  "tag": "foundation",
+  "uniqueId": "org.sqlite:sqlite",
+  "website": "https://sqlite.org/"
+}

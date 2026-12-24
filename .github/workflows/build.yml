@@ -76,10 +76,16 @@ jobs:
         heap-size: 512M
         script: ./gradlew :app:connectedDebugAndroidTest
 
+    # Gradle does not say, and would not mind if there were none.
+    - name: List the tests that ran
+      run: grep -rh '<testcase' app/build/outputs/androidTest-results --include='TEST-*.xml'
+
     # This includes the log, which says how long everything took.
     - name: Keep the results
       if: always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: android-${{ matrix.api-level }}
-        path: app/build/outputs/androidTest-results
+        path: |
+          app/build/outputs/androidTest-results
+          app/build/outputs/connected_android_test_additional_output

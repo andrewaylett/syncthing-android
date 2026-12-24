@@ -12,9 +12,33 @@ native code and no subprocess.
 
 [puzzles-android](https://github.com/andrewaylett/puzzles-android) does the same with C code.
 
-The app is under construction. It synchronises on a schedule, but there is nothing yet to set it up
-with. The modules below the app are:
+## Using it
 
+Open the app and allow it to access your files. When Syncthing is ready its usual web GUI appears,
+and is logged in for you.
+
+Syncthing runs for as long as the app is open. Otherwise it synchronises from time to time, so works
+best with another device that is always on:
+
+| When | How often |
+| --- | --- |
+| Charging | Every hour |
+| On battery, unless it is low | Every six hours |
+| After you leave the app | Once |
+
+It only does so on an unmetered network, and never while Battery Saver or Data Saver is on. You can
+exempt the app from Data Saver in Android's settings. While the app is open none of this applies.
+
+Android decides exactly when, and can make it wait for longer if you seldom use the app. A run can be
+cut short after ten minutes, and the next one carries on. So do a big first synchronisation with the
+device charging, or the app open.
+
+To use the web GUI from another app, such as a browser, first set a password of your own in its
+settings. The app then asks you for it too.
+
+## What is in it
+
+- `:app` is the Android app: a schedule for running Syncthing, and a screen around its web GUI.
 - `:engine` builds Syncthing and runs it on a JVM, where it can synchronise with other devices.
 - `:sqlite` is a Kotlin library around SQLite, built in the same way from C. Syncthing uses it for
   its database.
