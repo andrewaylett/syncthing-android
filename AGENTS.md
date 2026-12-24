@@ -108,6 +108,9 @@ wants it, and is in `:engine` so that it can be tested without Android.
   be stored.
 - **Battery Saver and Data Saver are checked by us** (`Savers`), as WorkManager has no constraint
   for either.
+- **The interface is Syncthing's own web GUI**, in a `WebView`. It is complete, and it stays in step
+  with Syncthing. The app logs in with a password that it chose, and hands over the cookie. If the
+  user changes the password then that fails, and the page asks for the new one.
 - **Go's memory is on the Java heap**, in pages of 64KB that are never given back. Hence `largeHeap`
   and `GOMEMLIMIT`.
 

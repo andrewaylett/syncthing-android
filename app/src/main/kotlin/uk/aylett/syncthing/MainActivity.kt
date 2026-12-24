@@ -15,44 +15,81 @@
  */
 package uk.aylett.syncthing
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Bundle
+import android.os.Environment
+import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
+import uk.aylett.syncthing.ui.AboutScreen
+import uk.aylett.syncthing.ui.MainScreen
 import uk.aylett.syncthing.ui.theme.SyncthingTheme
 
 class MainActivity : ComponentActivity() {
+  private val app get() = application as SyncthingApplication
+
+  private var canReachFiles by mutableStateOf(false)
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
-    setContent { SyncthingTheme { MainScreen() } }
-  }
-}
-
-@Composable
-private fun MainScreen() {
-  Scaffold { padding ->
-    Box(
-      modifier = Modifier.fillMaxSize().padding(padding),
-      contentAlignment = Alignment.Center,
-    ) {
-      Text(stringResource(R.string.engine_missing))
+    setContent {
+      SyncthingTheme {
+        val state by app.runner.state.collectAsState()
+        var isAboutOpen by rememberSaveable { mutableStateOf(false) }
+        if (isAboutOpen) {
+          BackHandler { isAboutOpen = false }
+          AboutScreen(onBack = { isAboutOpen = false })
+        } else {
+          MainScreen(
+            state = state,
+            guiPassword = app.guiPassword,
+            canReachFiles = canReachFiles,
+            onAllowFiles = ::askForFiles,
+            onStart = app::onShown,
+            onAbout = { isAboutOpen = true },
+          )
+        }
+      }
     }
   }
-}
 
-@Preview
-@Composable
-private fun MainScreenPreview() {
-  SyncthingTheme { MainScreen() }
+  override fun onStart() {
+    super.onStart()
+    app.onShown()
+  }
+
+  override fun onStop() {
+    app.onHidden()
+    super.onStop()
+  }
+
+  override fun onResume() {
+    super.onResume()
+    // The user changes this in Android's settings, which does not tell us.
+    canReachFiles = Environment.isExternalStorageManager()
+  }
+
+  private fun askForFiles() {
+    try {
+      startActivity(
+        Intent(
+          Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+          "package:$packageName".toUri(),
+        ),
+      )
+    } catch (e: ActivityNotFoundException) {
+      // Some devices only have the list of every app.
+      startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+    }
+  }
 }

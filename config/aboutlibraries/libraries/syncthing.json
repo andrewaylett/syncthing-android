@@ -1,0 +1,16 @@
+{
+  "description": "What this app runs, translated from Go. The licences of its own dependencies are listed in its web GUI, under Help and then About.",
+  "developers": [
+    {
+      "name": "The Syncthing Authors",
+      "organisationUrl": "https://syncthing.net/"
+    }
+  ],
+  "licenses": [
+    "syncthing-mpl"
+  ],
+  "name": "Syncthing",
+  "tag": "foundation",
+  "uniqueId": "net.syncthing:syncthing",
+  "website": "https://syncthing.net/"
+}

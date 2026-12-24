@@ -22,7 +22,9 @@ import android.os.Environment
 import android.os.storage.StorageManager
 import android.provider.Settings
 import android.util.Log
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uk.aylett.syncthing.engine.Syncthing
 import uk.aylett.syncthing.engine.SyncthingRunner
@@ -30,8 +32,12 @@ import uk.aylett.syncthing.engine.SyncthingRunner.State
 import java.io.File
 import java.nio.file.Path
 import java.util.UUID
+import kotlin.time.Duration.Companion.seconds
 
 class SyncthingApplication : Application() {
+  private val scope = MainScope()
+  private var leaving: Job? = null
+
   /** Syncthing's keys, configuration and database. Never backed up: see AGENTS.md. */
   val home: File by lazy { File(noBackupFilesDir, "syncthing") }
 
@@ -56,7 +62,23 @@ class SyncthingApplication : Application() {
   override fun onCreate() {
     super.onCreate()
     SyncWorker.schedule(this)
-    MainScope().launch { listenForBroadcasts() }
+    scope.launch { listenForBroadcasts() }
+  }
+
+  /** Runs Syncthing for as long as the user can see the app, whatever it is that they are doing. */
+  fun onShown() {
+    leaving?.cancel()
+    runner.start(User)
+  }
+
+  fun onHidden() {
+    SyncWorker.finish(this)
+    leaving =
+      scope.launch {
+        // Long enough for the worker to take over, or for the user to come straight back.
+        delay(5.seconds)
+        runner.stop(User)
+      }
   }
 
   /** Without this, many devices ignore the broadcasts that Syncthing finds others nearby with. */
@@ -95,4 +117,7 @@ class SyncthingApplication : Application() {
 
   private fun deviceName(): String =
     Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
+
+  /** Who [runner] is running for while the app is open. */
+  private object User
 }

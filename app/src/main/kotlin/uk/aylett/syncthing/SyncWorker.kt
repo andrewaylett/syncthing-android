@@ -20,7 +20,9 @@ import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -60,6 +62,17 @@ class SyncWorker(
     fun schedule(context: Context) {
       schedule(context, "charging", Duration.ofHours(1)) { setRequiresCharging(true) }
       schedule(context, "battery", Duration.ofHours(6)) { setRequiresBatteryNotLow(true) }
+    }
+
+    /** Finishes what was happening while the app was open. */
+    fun finish(context: Context) {
+      val constraints =
+        Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()
+      WorkManager.getInstance(context).enqueueUniqueWork(
+        "finish",
+        ExistingWorkPolicy.KEEP,
+        OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(constraints).build(),
+      )
     }
 
     private fun schedule(

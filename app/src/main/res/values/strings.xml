@@ -16,5 +16,18 @@
   -->
 <resources>
   <string name="app_name">Syncthing WASM</string>
-  <string name="engine_missing">Syncthing is not bundled yet.</string>
+
+  <string name="state_stopped">Syncthing is stopped</string>
+  <string name="state_starting">Syncthing is starting</string>
+  <string name="state_running">Syncthing is running</string>
+  <string name="state_stopping">Syncthing is stopping</string>
+  <string name="state_failed">Syncthing stopped because of a problem</string>
+  <string name="start">Start</string>
+  <string name="close">Close</string>
+
+  <string name="files_explanation">To synchronise your folders, Syncthing needs access to all files on this device.</string>
+  <string name="files_allow">Allow</string>
+
+  <string name="about">About</string>
+  <string name="about_text">This app runs Syncthing, but is not an official Syncthing project. Syncthing\'s source code is at github.com/syncthing/syncthing, and the changes made to it are at github.com/andrewaylett/syncthing-android.</string>
 </resources>

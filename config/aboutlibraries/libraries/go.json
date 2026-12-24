@@ -1,0 +1,16 @@
+{
+  "description": "The runtime and standard library that Syncthing uses, with changes to its networking.",
+  "developers": [
+    {
+      "name": "The Go Authors",
+      "organisationUrl": "https://go.dev/"
+    }
+  ],
+  "licenses": [
+    "go-bsd"
+  ],
+  "name": "Go",
+  "tag": "foundation",
+  "uniqueId": "dev.go:go",
+  "website": "https://go.dev/"
+}

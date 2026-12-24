@@ -1,4 +1,5 @@
 plugins {
+  alias(libs.plugins.aboutlibraries)
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
 }
@@ -49,6 +50,7 @@ android {
 dependencies {
   implementation(project(":engine"))
 
+  implementation(libs.aboutlibraries.compose.m3)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.activity.compose)
@@ -63,4 +65,11 @@ dependencies {
   androidTestImplementation(libs.androidx.test.junit)
   androidTestImplementation(libs.androidx.test.runner)
   androidTestImplementation(libs.androidx.work.testing)
+}
+
+aboutLibraries {
+  collect {
+    // Syncthing and what comes with it are not Maven dependencies, so are declared by hand.
+    configPath = rootProject.layout.projectDirectory.dir("config/aboutlibraries")
+  }
 }
