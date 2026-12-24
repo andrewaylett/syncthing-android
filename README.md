@@ -12,7 +12,8 @@ native code and no subprocess.
 
 [puzzles-android](https://github.com/andrewaylett/puzzles-android) does the same with C code.
 
-The app is under construction, and cannot yet run Syncthing. What there is so far:
+The app is under construction. It synchronises on a schedule, but there is nothing yet to set it up
+with. The modules below the app are:
 
 - `:engine` builds Syncthing and runs it on a JVM, where it can synchronise with other devices.
 - `:sqlite` is a Kotlin library around SQLite, built in the same way from C. Syncthing uses it for

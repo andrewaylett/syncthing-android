@@ -93,6 +93,24 @@ code, and that no library has to know.
 Syncthing does not always report failures. A scan that cannot write to the database looks like one
 that found nothing. If something quietly does not happen, look at what the host returned.
 
+## Running on Android
+
+Syncthing expects to run all the time. Here it does not, as that would need a permanent notification
+and keep the processor awake. `SyncWorker` runs it from time to time instead, which suits a device
+that synchronises with one that is always on. `SyncthingRunner` starts and stops it for whoever
+wants it, and is in `:engine` so that it can be tested without Android.
+
+- **Syncthing does not say when it has finished**, so `Synchroniser` works it out: everything is the
+  same here and on every connected device, and has stayed that way for a while.
+- **Being interrupted is normal.** Android stops a job after ten minutes, and on battery allows as
+  little as that in a whole day. Syncthing keeps what it has, so the next run carries on.
+- **It is all in one process.** The API key only lives as long as one run of Syncthing, and need not
+  be stored.
+- **Battery Saver and Data Saver are checked by us** (`Savers`), as WorkManager has no constraint
+  for either.
+- **Go's memory is on the Java heap**, in pages of 64KB that are never given back. Hence `largeHeap`
+  and `GOMEMLIMIT`.
+
 ## Decisions
 
 - **`minSdk` is 30.** Syncthing needs ordinary paths to the user's files. From Android 11 that means

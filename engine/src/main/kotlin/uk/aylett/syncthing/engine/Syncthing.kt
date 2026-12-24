@@ -30,9 +30,12 @@ import kotlin.io.path.createDirectories
  *
  * @property home where Syncthing keeps its configuration, keys and database.
  * @property folders directories holding what is to be synchronised. Syncthing can reach nothing
- *   outside these and [home].
+ *   outside these and [home]. It suggests the first of them as the place for new folders.
  * @property guiAddress host and port for the web GUI and REST API.
  * @property apiKey the key that gives access to the REST API.
+ * @property certificates directories of the certificate authorities to trust, for HTTPS.
+ * @property deviceName what to call this device, if it has no name yet.
+ * @property guiPassword password for the user `syncthing` in the web GUI, if it has none yet.
  * @property log receives each line that Syncthing logs.
  */
 class Syncthing(
@@ -40,6 +43,9 @@ class Syncthing(
   private val folders: List<Path>,
   private val guiAddress: String,
   private val apiKey: String,
+  private val certificates: List<Path> = emptyList(),
+  private val deviceName: String = "",
+  private val guiPassword: String = "",
   private val log: (String) -> Unit,
 ) {
   /**
@@ -59,13 +65,17 @@ class Syncthing(
         .withStdout(output, false)
         .withStderr(output, false)
         .withArguments(listOf("syncthing"))
-        .withEnvironment("HOME", home.toString())
+        .withEnvironment("HOME", (folders.firstOrNull() ?: home).toString())
         .withEnvironment("STHOMEDIR", home.toString())
         .withEnvironment("STGUIADDRESS", guiAddress)
         .withEnvironment("STGUIAPIKEY", apiKey)
+        .withEnvironment("STDEVICENAME", deviceName)
+        .withEnvironment("STGUIPASSWORD", guiPassword)
+        .withEnvironment("SSL_CERT_DIR", certificates.joinToString(":"))
         .withEnvironment("GOMEMLIMIT", (Runtime.getRuntime().maxMemory() / 2).toString())
         // Not `+`, which would add each element of the path, as a Path is a collection of Paths.
         .apply { folders.plusElement(home).forEach { withDirectory(it.toString(), it) } }
+        .apply { certificates.forEach { withReadOnlyDirectory(it.toString(), it) } }
         .build()
 
     return WasiPreview1.builder().withOptions(options).build().use { wasi ->

@@ -22,7 +22,10 @@ android {
     release {
       isMinifyEnabled = true
       isShrinkResources = true
-      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+      proguardFiles(
+        getDefaultProguardFile("proguard-android-optimize.txt"),
+        "proguard-rules.pro",
+      )
     }
   }
 
@@ -46,8 +49,10 @@ android {
 dependencies {
   implementation(project(":engine"))
 
+  implementation(libs.kotlinx.coroutines.android)
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.activity.compose)
+  implementation(libs.androidx.work.runtime)
 
   implementation(platform(libs.compose.bom))
   implementation(libs.compose.ui)
@@ -57,4 +62,5 @@ dependencies {
 
   androidTestImplementation(libs.androidx.test.junit)
   androidTestImplementation(libs.androidx.test.runner)
+  androidTestImplementation(libs.androidx.work.testing)
 }

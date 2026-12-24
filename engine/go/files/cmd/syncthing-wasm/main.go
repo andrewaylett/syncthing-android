@@ -19,9 +19,10 @@
 // Command syncthing-wasm is the entry point the Android app uses in place of cmd/syncthing, which is
 // mostly about things that do not apply: command line options, upgrades, signals and monitoring.
 //
-// The host configures it through the environment: STHOMEDIR is where to keep the configuration and
-// database, and STGUIADDRESS and STGUIAPIKEY are Syncthing's own. It is stopped through the REST API,
-// and exits with one of Syncthing's usual status codes.
+// The host configures it through the environment. STHOMEDIR is where to keep the configuration and
+// database, and STGUIADDRESS and STGUIAPIKEY are Syncthing's own. STDEVICENAME and STGUIPASSWORD only
+// apply until the configuration has a name and a password. It is stopped through the REST API, and
+// exits with one of Syncthing's usual status codes.
 package main
 
 import (
@@ -87,7 +88,7 @@ func run(ctx context.Context) (svcutil.ExitStatus, error) {
 		return 0, err
 	}
 	early.Add(cfg)
-	if err := secureGUI(cfg); err != nil {
+	if err := applyDefaults(cfg); err != nil {
 		return 0, err
 	}
 
@@ -113,17 +114,28 @@ func run(ctx context.Context) (svcutil.ExitStatus, error) {
 	return status, nil
 }
 
-// secureGUI makes sure that the REST API needs credentials. Every app on the device can connect to
-// the loopback address, and without a password Syncthing would trust them all. The host does not need
-// to know the password, as it has the API key.
-func secureGUI(cfg config.Wrapper) error {
-	if cfg.GUI().IsAuthEnabled() {
-		return nil
-	}
+// applyDefaults fills in what Syncthing leaves for the user to do, or cannot find out for itself.
+func applyDefaults(wrapper config.Wrapper) error {
 	var err error
-	waiter, modifyErr := cfg.Modify(func(cfg *config.Configuration) {
-		cfg.GUI.User = "syncthing"
-		err = cfg.GUI.SetPassword(rand.String(32))
+	waiter, modifyErr := wrapper.Modify(func(cfg *config.Configuration) {
+		// Syncthing calls a new device after its host, and WASI has only this to say about that.
+		hostname, _ := os.Hostname()
+		if self, i, ok := cfg.Device(wrapper.MyID()); ok && self.Name == hostname {
+			if name := os.Getenv("STDEVICENAME"); name != "" {
+				cfg.Devices[i].Name = name
+			}
+		}
+
+		// Every app on the device can connect to the loopback address, and without a password
+		// Syncthing would trust them all.
+		if !cfg.GUI.IsAuthEnabled() {
+			password := os.Getenv("STGUIPASSWORD")
+			if password == "" {
+				password = rand.String(32)
+			}
+			cfg.GUI.User = "syncthing"
+			err = cfg.GUI.SetPassword(password)
+		}
 	})
 	if modifyErr != nil {
 		return modifyErr
@@ -132,5 +144,5 @@ func secureGUI(cfg config.Wrapper) error {
 	if err != nil {
 		return err
 	}
-	return cfg.Save()
+	return wrapper.Save()
 }

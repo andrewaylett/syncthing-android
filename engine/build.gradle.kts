@@ -42,8 +42,10 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 dependencies {
-  api(libs.endive.runtime)
+  api(libs.kotlinx.coroutines.core)
+  implementation(libs.endive.runtime)
   implementation(libs.endive.wasi)
+  implementation(libs.kotlinx.serialization.json)
   implementation(project(":sqlite"))
 
   testImplementation(libs.junit.jupiter)

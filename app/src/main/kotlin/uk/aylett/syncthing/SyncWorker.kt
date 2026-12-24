@@ -1,0 +1,85 @@
+/*
+ * Copyright 2026 Andrew Aylett
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package uk.aylett.syncthing
+
+import android.content.Context
+import android.util.Log
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapLatest
+import uk.aylett.syncthing.engine.Synchroniser
+import uk.aylett.syncthing.engine.Synchroniser.Outcome
+import java.time.Duration
+
+/**
+ * Synchronises once. Android stops it after ten minutes, or sooner if the constraints are no longer
+ * met, and WorkManager then runs it again when it can. Nothing is lost, as Syncthing carries on
+ * from where it was.
+ */
+class SyncWorker(
+  context: Context,
+  parameters: WorkerParameters,
+) : CoroutineWorker(context, parameters) {
+  private val runner get() = (applicationContext as SyncthingApplication).runner
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  override suspend fun doWork(): Result {
+    // Turning on a saver cancels the synchronisation.
+    val outcome =
+      Savers(applicationContext)
+        .areOn
+        .mapLatest { if (it) null else Synchroniser(runner).synchronise() }
+        .first()
+    Log.i("SyncWorker", outcome?.toString() ?: "Not while saving power or data")
+    // Failing does not stop it from being tried again at the usual time.
+    return if (outcome == Outcome.FAILED) Result.failure() else Result.success()
+  }
+
+  companion object {
+    /** Arranges for this to happen from time to time, even if the device restarts. */
+    fun schedule(context: Context) {
+      schedule(context, "charging", Duration.ofHours(1)) { setRequiresCharging(true) }
+      schedule(context, "battery", Duration.ofHours(6)) { setRequiresBatteryNotLow(true) }
+    }
+
+    private fun schedule(
+      context: Context,
+      name: String,
+      interval: Duration,
+      constrain: Constraints.Builder.() -> Unit,
+    ) {
+      val constraints =
+        Constraints
+          .Builder()
+          .setRequiredNetworkType(NetworkType.UNMETERED)
+          .apply(constrain)
+          .build()
+      WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+        name,
+        // Keeps to the times there already are, but allows for a new version changing the rest.
+        ExistingPeriodicWorkPolicy.UPDATE,
+        PeriodicWorkRequestBuilder<SyncWorker>(interval).setConstraints(constraints).build(),
+      )
+    }
+  }
+}
