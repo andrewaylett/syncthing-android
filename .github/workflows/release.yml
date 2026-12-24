@@ -71,8 +71,8 @@ jobs:
         ./gradlew build "-PreleaseVersion=$VERSION"
         mkdir unsigned
         cp app/build/outputs/apk/release/app-release-unsigned.apk unsigned/syncthing-wasm.apk
-        # Needed to read stack traces, as R8 renames things.
-        cp app/build/outputs/mapping/release/mapping.txt unsigned/
+        # Needed to read stack traces, as R8 renames things. It is about a gigabyte uncompressed.
+        gzip --stdout app/build/outputs/mapping/release/mapping.txt > unsigned/mapping.txt.gz
 
     - name: Upload unsigned APK
       if: steps.plan.outputs.version
