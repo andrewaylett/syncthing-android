@@ -15,7 +15,9 @@
  */
 package uk.aylett.syncthing
 
+import android.os.BatteryManager
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.ListenableWorker.Result
@@ -108,14 +110,26 @@ class SyncWorkerTest {
     runBlocking {
       val result = async { worker().doWork() }
       awaitRunning()
-      // Android will not save power while it is charging.
-      shell("dumpsys battery unplug")
-      shell("cmd power set-mode 1")
+      savePower()
       assertEquals(Result.success(), withTimeout(1.minutes) { result.await() })
       await { it == State.Stopped }
 
       assertEquals(Result.success(), worker().doWork())
       assertEquals(State.Stopped, app.runner.state.value)
+    }
+  }
+
+  private suspend fun savePower() {
+    // Android ignores being asked to save power for as long as it thinks that it is charging.
+    shell("dumpsys battery unplug")
+    val battery = app.getSystemService(BatteryManager::class.java)
+    val power = app.getSystemService(PowerManager::class.java)
+    withTimeout(1.minutes) {
+      while (battery.isCharging) delay(100.milliseconds)
+      while (!power.isPowerSaveMode) {
+        shell("cmd power set-mode 1")
+        delay(100.milliseconds)
+      }
     }
   }
 
