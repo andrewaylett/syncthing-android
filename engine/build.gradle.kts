@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import uk.aylett.syncthing.build.SyncthingWasmTask
 
 plugins {
@@ -56,4 +57,6 @@ tasks.test {
   useJUnitPlatform()
   // Enough for two Syncthings.
   maxHeapSize = "2g"
+  // The reports cannot be seen from a job's log.
+  testLogging { exceptionFormat = TestExceptionFormat.FULL }
 }

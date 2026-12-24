@@ -27,7 +27,6 @@ import java.io.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 
 /**
  * Runs Syncthing for just long enough to synchronise.
@@ -85,7 +84,8 @@ class Synchroniser(
 
   private suspend fun watch(api: SyncthingApi): Outcome {
     var last: SyncStatus? = null
-    var since = TimeSource.Monotonic.markNow()
+    // Leaves out the time that Syncthing takes to answer, which can be long when it is busy.
+    var unchanged = Duration.ZERO
     while (true) {
       val status =
         try {
@@ -96,13 +96,13 @@ class Synchroniser(
         }
       if (status != last) {
         last = status
-        since = TimeSource.Monotonic.markNow()
+        unchanged = Duration.ZERO
       }
-      val unchanged = since.elapsedNow()
       if (status?.isSynchronised == true && unchanged >= settled) return Outcome.SYNCHRONISED
       // Reading a big file takes a while, and nothing changes until it is done.
       if (status?.isBusy != true && unchanged >= patience) return Outcome.STUCK
       delay(POLL)
+      unchanged += POLL
     }
   }
 
