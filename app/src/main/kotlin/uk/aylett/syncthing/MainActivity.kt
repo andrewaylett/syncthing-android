@@ -15,8 +15,10 @@
  */
 package uk.aylett.syncthing
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
@@ -24,6 +26,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,12 +42,18 @@ class MainActivity : ComponentActivity() {
 
   private var canReachFiles by mutableStateOf(false)
 
+  // Whatever the answer, Syncthing runs. All that changes is whether the user is told.
+  private val askToNotify =
+    registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+  private var hasAskedToNotify = false
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     setContent {
       SyncthingTheme {
         val state by app.runner.state.collectAsState()
+        val progress by app.progress.collectAsState()
         var isAboutOpen by rememberSaveable { mutableStateOf(false) }
         if (isAboutOpen) {
           BackHandler { isAboutOpen = false }
@@ -52,6 +61,7 @@ class MainActivity : ComponentActivity() {
         } else {
           MainScreen(
             state = state,
+            progress = progress?.describe(this),
             guiPassword = app.guiPassword,
             canReachFiles = canReachFiles,
             onAllowFiles = ::askForFiles,
@@ -77,6 +87,14 @@ class MainActivity : ComponentActivity() {
     super.onResume()
     // The user changes this in Android's settings, which does not tell us.
     canReachFiles = Environment.isExternalStorageManager()
+    // One thing at a time, and there is nothing to tell them about without files.
+    if (canReachFiles && !hasAskedToNotify) {
+      hasAskedToNotify = true
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        // Android only shows this to those who have not answered it already.
+        askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+      }
+    }
   }
 
   private fun askForFiles() {

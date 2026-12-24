@@ -30,8 +30,16 @@ It only does so on an unmetered network, and never while Battery Saver or Data S
 exempt the app from Data Saver in Android's settings. While the app is open none of this applies.
 
 Android decides exactly when, and can make it wait for longer if you seldom use the app. A run can be
-cut short after ten minutes, and the next one carries on. So do a big first synchronisation with the
-device charging, or the app open.
+cut short after ten minutes, and the next one carries on.
+
+The app shows how much there is left to do, once Syncthing has looked at your files and connected to
+another device. If there is a lot then it can carry on for longer, with a notification to say so:
+
+- If you leave the app while there is data left to send or receive, it carries on at once.
+- If a scheduled run is taking too long, it carries on by itself if you have turned off battery
+  optimisation for the app in Android's settings. Otherwise a notification asks you to tap it.
+
+Android 15 and later allow this for six hours in a day, starting again whenever you open the app.
 
 To use the web GUI from another app, such as a browser, first set a password of your own in its
 settings. The app then asks you for it too.

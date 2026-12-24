@@ -104,6 +104,10 @@ wants it, and is in `:engine` so that it can be tested without Android.
   same here and on every connected device, and has stayed that way for a while.
 - **Being interrupted is normal.** Android stops a job after ten minutes, and on battery allows as
   little as that in a whole day. Syncthing keeps what it has, so the next run carries on.
+- **`SyncService` is for when a job is not enough**, and only lasts until the devices agree. We start
+  it rather than have WorkManager do so, because on Android 16 a job counts against the app's quota
+  even with a foreground service. Android only lets it start from the background if the user has
+  turned off battery optimisation, so there is a notification to ask them instead.
 - **It is all in one process.** The API key only lives as long as one run of Syncthing, and need not
   be stored.
 - **Battery Saver and Data Saver are checked by us** (`Savers`), as WorkManager has no constraint

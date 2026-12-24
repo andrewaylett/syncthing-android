@@ -15,7 +15,9 @@
  */
 package uk.aylett.syncthing.engine
 
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
@@ -92,6 +94,32 @@ class SynchroniserTest {
   }
 
   @Test
+  fun `it says how much there is to do`() {
+    // Long enough to be asked before anything has been fetched.
+    share(pullerDelay = 10)
+    val seen = mutableListOf<SyncStatus>()
+    val progress = runner.progress().filterNotNull()
+    val api = start()
+    try {
+      runBlocking {
+        withTimeout(3.minutes) {
+          progress.first { it.isSynchronised }
+          folder.resolve("from the phone").writeBytes(Random(1).nextBytes(20_000_000))
+          server.folder.resolve("from the server").writeBytes(Random(2).nextBytes(30_000_000))
+          api.post("db/scan?folder=test")
+          server.scan()
+          progress.onEach(seen::add).first { it.isSynchronised }
+        }
+      }
+    } finally {
+      runner.stop(this)
+    }
+    assertEquals(20_000_000, seen.maxOf { it.bytesToSend })
+    assertEquals(30_000_000, seen.maxOf { it.bytesToReceive })
+    assertEquals(0, seen.last().bytesToReceive + seen.last().bytesToSend)
+  }
+
+  @Test
   fun `it gives up if there is nobody to synchronise with`() {
     share()
     server.shutDown()
@@ -117,20 +145,24 @@ class SynchroniserTest {
       withTimeout(1.minutes) { runner.state.first { it is State.Stopped || it is State.Failed } }
     }
 
-  /** Shares a folder between the two, as the user would do through the web GUI. */
-  private fun share() {
+  private fun start(): SyncthingApi {
     runner.start(this)
-    val api =
+    val state =
       runBlocking { withTimeout(1.minutes) { runner.state.first { it is State.Running } } }
-        .let { (it as State.Running).api }
+    return (state as State.Running).api
+  }
+
+  /** Shares a folder between the two, as the user would do through the web GUI. */
+  private fun share(pullerDelay: Int = 1) {
+    val api = start()
     val id = Regex(""""myID": "([^"]+)"""").find(api.get("system/status"))!!.groupValues[1]
     api.post(
       "config/devices",
       """{"deviceID": "${server.id}", "addresses": ["${server.address}"]}""",
     )
-    api.post("config/folders", Node.folder(folder, server.id))
-    server.request("POST", "config/devices", """{"deviceID": "$id"}""")
-    server.request("POST", "config/folders", Node.folder(server.folder, id))
+    api.post("config/folders", Node.folder(folder, server.id, pullerDelay))
+    server.api.post("config/devices", """{"deviceID": "$id"}""")
+    server.api.post("config/folders", Node.folder(server.folder, id, pullerDelay))
     runner.stop(this)
     awaitStopped()
   }

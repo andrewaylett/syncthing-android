@@ -17,12 +17,7 @@ package uk.aylett.syncthing.engine
 
 import java.net.InetAddress
 import java.net.ServerSocket
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.nio.file.Path
-import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
@@ -40,13 +35,16 @@ internal class Node(
   private val syncPort = freePort()
   private val log = ConcurrentLinkedQueue<String>()
   private val exit = CompletableFuture<Int>()
-  private val http = HttpClient.newHttpClient()
+
+  // This does not reuse connections. Syncthing closes one that has been idle for 15 seconds, and a
+  // request that is sent just then fails.
+  val api = SyncthingApi(guiPort, API_KEY)
 
   val hasStopped get() = exit.isDone
 
   val address = "tcp://127.0.0.1:$syncPort"
   val id: String by lazy {
-    val status = request("GET", "system/status")
+    val status = api.get("system/status")
     checkNotNull(Regex(""""myID": "([^"]+)"""").find(status)) { status }.groupValues[1]
   }
 
@@ -72,43 +70,23 @@ internal class Node(
       }.apply { isDaemon = true }
       .start()
 
-    await("the REST API") { runCatching { request("GET", "system/ping") }.isSuccess }
+    await("the REST API") { api.isReady() }
   }
 
   fun shareWith(other: Node) {
-    request(
-      "POST",
+    api.post(
       "config/devices",
       """{"deviceID": "${other.id}", "addresses": ["${other.address}"]}""",
     )
-    request("POST", "config/folders", folder(folder, other.id))
+    api.post("config/folders", folder(folder, other.id))
   }
 
-  fun scan() = request("POST", "db/scan?folder=test")
+  fun scan() = api.post("db/scan?folder=test")
 
   /** Asks Syncthing to stop, and returns its exit status. */
   fun shutDown(): Int {
-    request("POST", "system/shutdown")
+    api.post("system/shutdown")
     return exit.get(1, TimeUnit.MINUTES)
-  }
-
-  fun request(
-    method: String,
-    path: String,
-    body: String = "",
-  ): String {
-    val request =
-      HttpRequest
-        .newBuilder(URI("http://127.0.0.1:$guiPort/rest/$path"))
-        .header("X-API-Key", API_KEY)
-        .timeout(Duration.ofSeconds(30))
-        .method(method, HttpRequest.BodyPublishers.ofString(body))
-        .build()
-    val response = http.send(request, HttpResponse.BodyHandlers.ofString())
-    check(response.statusCode() == 200) {
-      "$method $path: ${response.statusCode()} ${response.body()}"
-    }
-    return response.body()
   }
 
   fun await(
@@ -144,16 +122,22 @@ internal class Node(
       </configuration>
       """
 
-    /** The configuration of a folder that is shared with another device. */
+    /**
+     * The configuration of a folder that is shared with another device.
+     *
+     * @param pullerDelay how many seconds to wait after a change before fetching it.
+     */
     fun folder(
       path: Path,
       device: String,
+      pullerDelay: Int = 1,
     ) = """
       {
         "id": "test",
         "path": "$path",
         "devices": [{"deviceID": "$device"}],
-        "fsWatcherEnabled": false
+        "fsWatcherEnabled": false,
+        "pullerDelayS": $pullerDelay
       }
       """
 

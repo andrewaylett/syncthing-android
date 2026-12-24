@@ -23,11 +23,21 @@
   <string name="state_stopping">Syncthing is stopping</string>
   <string name="state_failed">Syncthing stopped because of a problem</string>
   <string name="start">Start</string>
+  <string name="stop">Stop</string>
   <string name="close">Close</string>
+
+  <string name="progress_left">%1$s to receive, %2$s to send</string>
+  <string name="progress_done">Up to date</string>
+  <string name="progress_busy">Looking for changes</string>
+  <string name="progress_waiting">Waiting for other devices</string>
+
+  <string name="big_channel">Big synchronisations</string>
+  <string name="big_progress">Synchronising</string>
+  <string name="big_unfinished">There is a lot to synchronise. Tap to do it now.</string>
 
   <string name="files_explanation">To synchronise your folders, Syncthing needs access to all files on this device.</string>
   <string name="files_allow">Allow</string>
 
   <string name="about">About</string>
-  <string name="about_text">This app runs Syncthing, but is not an official Syncthing project. Syncthing\'s source code is at github.com/syncthing/syncthing, and the changes made to it are at github.com/andrewaylett/syncthing-android.</string>
+  <string name="about_text">This app runs Syncthing, but is not an official Syncthing project. Syncthing\'s source code is at github.com/syncthing/syncthing, and the changes made to it are at github.com/aylett/syncthing-android.</string>
 </resources>
