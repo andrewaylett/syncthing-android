@@ -42,6 +42,8 @@ internal class Node(
   private val exit = CompletableFuture<Int>()
   private val http = HttpClient.newHttpClient()
 
+  val hasStopped get() = exit.isDone
+
   val address = "tcp://127.0.0.1:$syncPort"
   val id: String by lazy {
     val status = request("GET", "system/status")
@@ -79,18 +81,7 @@ internal class Node(
       "config/devices",
       """{"deviceID": "${other.id}", "addresses": ["${other.address}"]}""",
     )
-    request(
-      "POST",
-      "config/folders",
-      """
-      {
-        "id": "test",
-        "path": "$folder",
-        "devices": [{"deviceID": "${other.id}"}],
-        "fsWatcherEnabled": false
-      }
-      """,
-    )
+    request("POST", "config/folders", folder(folder, other.id))
   }
 
   fun scan() = request("POST", "db/scan?folder=test")
@@ -134,8 +125,8 @@ internal class Node(
 
   private val logged get() = log.joinToString("\n")
 
-  private companion object {
-    const val API_KEY = "test"
+  companion object {
+    private const val API_KEY = "test"
 
     // Written before starting, so as never to use the public servers.
     const val CONFIG =
@@ -153,6 +144,22 @@ internal class Node(
       </configuration>
       """
 
-    fun freePort(): Int = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort }
+    /** The configuration of a folder that is shared with another device. */
+    fun folder(
+      path: Path,
+      device: String,
+    ) = """
+      {
+        "id": "test",
+        "path": "$path",
+        "devices": [{"deviceID": "$device"}],
+        "fsWatcherEnabled": false
+      }
+      """
+
+    private fun freePort(): Int =
+      ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use {
+        it.localPort
+      }
   }
 }
