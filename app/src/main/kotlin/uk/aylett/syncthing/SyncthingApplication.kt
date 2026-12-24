@@ -25,10 +25,15 @@ import android.util.Log
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import uk.aylett.syncthing.engine.SyncStatus
 import uk.aylett.syncthing.engine.Syncthing
 import uk.aylett.syncthing.engine.SyncthingRunner
 import uk.aylett.syncthing.engine.SyncthingRunner.State
+import uk.aylett.syncthing.engine.progress
 import java.io.File
 import java.nio.file.Path
 import java.util.UUID
@@ -72,10 +77,18 @@ class SyncthingApplication : Application() {
   }
 
   fun onHidden() {
-    SyncWorker.finish(this)
+    // Android allows the service to start now, but might not once there turns out to be a need.
+    val isUnfinished = progress.value?.let { it.bytesToReceive + it.bytesToSend > 0 } == true
+    if (!isUnfinished || !SyncService.start(this)) SyncWorker.finish(this)
+    linger()
+  }
+
+  /** Leaves long enough for something else to take over, or for the user to come straight back. */
+  fun linger() {
+    runner.start(User)
+    leaving?.cancel()
     leaving =
       scope.launch {
-        // Long enough for the worker to take over, or for the user to come straight back.
         delay(5.seconds)
         runner.stop(User)
       }
@@ -88,6 +101,11 @@ class SyncthingApplication : Application() {
         .createMulticastLock("syncthing")
         .apply { setReferenceCounted(false) }
     runner.state.collect { if (it is State.Running) lock.acquire() else lock.release() }
+  }
+
+  /** How much there is left to synchronise. Only kept up to date while somebody is watching. */
+  val progress: StateFlow<SyncStatus?> by lazy {
+    runner.progress().stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
   }
 
   /** The password that the web GUI has until the user changes it, so that the app can log in. */

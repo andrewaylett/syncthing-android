@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +44,7 @@ import uk.aylett.syncthing.ui.theme.SyncthingTheme
 @Composable
 fun MainScreen(
   state: State,
+  progress: String?,
   guiPassword: String,
   canReachFiles: Boolean,
   onAllowFiles: () -> Unit,
@@ -52,7 +54,12 @@ fun MainScreen(
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text(stringResource(R.string.app_name)) },
+        title = {
+          Column {
+            Text(stringResource(R.string.app_name))
+            if (progress != null) Text(progress, style = MaterialTheme.typography.bodyMedium)
+          }
+        },
         actions = {
           TextButton(onClick = onAbout) { Text(stringResource(R.string.about)) }
         },
@@ -119,6 +126,7 @@ private fun MainScreenPreview() {
   SyncthingTheme {
     MainScreen(
       state = State.Stopped,
+      progress = null,
       guiPassword = "",
       canReachFiles = false,
       onAllowFiles = {},

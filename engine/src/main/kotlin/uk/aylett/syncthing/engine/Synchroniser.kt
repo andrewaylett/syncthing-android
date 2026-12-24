@@ -107,6 +107,8 @@ class Synchroniser(
   }
 
   private companion object {
-    val POLL = 1.seconds
+    // Asking is not cheap. Android does not compile functions as big as some of Go's for HTTP and
+    // JSON, and interprets them instead.
+    val POLL = 3.seconds
   }
 }

@@ -15,6 +15,13 @@
  */
 package uk.aylett.syncthing.engine
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -24,14 +31,18 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import uk.aylett.syncthing.engine.SyncthingRunner.State
+import java.io.IOException
 import java.net.URLEncoder
+import kotlin.time.Duration.Companion.seconds
 
 /** How far Syncthing has got. While two of these are equal, nothing has happened between them. */
-internal data class SyncStatus(
+@ConsistentCopyVisibility
+data class SyncStatus internal constructor(
   private val folders: List<Folder>,
 ) {
   /** @property peers the devices that share it and are connected. */
-  data class Folder(
+  internal data class Folder(
     val state: String,
     val sequence: Long,
     val need: Need,
@@ -40,15 +51,22 @@ internal data class SyncStatus(
   )
 
   /** What a device does not have yet. The bytes include progress within a file. */
-  data class Need(
+  internal data class Need(
     val items: Long,
     val bytes: Long,
   )
 
-  val isBusy get() = folders.any { it.state != "idle" && it.state != "error" }
+  /** How many bytes this device does not have yet, that it knows of. */
+  val bytesToReceive: Long get() = folders.sumOf { it.need.bytes }
+
+  /** How many bytes connected devices do not have yet, counting each device separately. */
+  val bytesToSend: Long get() = folders.sumOf { folder -> folder.peers.values.sumOf { it.bytes } }
+
+  /** Whether a folder is being scanned or changed. */
+  val isBusy: Boolean get() = folders.any { it.state != "idle" && it.state != "error" }
 
   /** Devices that are not connected do not count, unless that is all of them. */
-  val isSynchronised
+  val isSynchronised: Boolean
     get() =
       folders.all { folder ->
         folder.state == "idle" &&
@@ -58,7 +76,7 @@ internal data class SyncStatus(
       }
 
   companion object {
-    fun read(api: SyncthingApi): SyncStatus {
+    internal fun read(api: SyncthingApi): SyncStatus {
       val self = api.json("system/status").jsonObject.text("myID")
       val connections =
         api
@@ -117,3 +135,23 @@ internal data class SyncStatus(
     private fun JsonObject.flag(key: String) = getValue(key).jsonPrimitive.boolean
   }
 }
+
+/**
+ * How far Syncthing has got, from time to time while it is running. It does not know how much there
+ * is to do until it has scanned its folders and connected to other devices.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun SyncthingRunner.progress(): Flow<SyncStatus?> =
+  state.flatMapLatest { state ->
+    flow {
+      emit(null)
+      while (state is State.Running) {
+        try {
+          emit(withContext(Dispatchers.IO) { SyncStatus.read(state.api) })
+        } catch (e: IOException) {
+          // It may be about to stop. Otherwise the next attempt will do.
+        }
+        delay(3.seconds)
+      }
+    }
+  }

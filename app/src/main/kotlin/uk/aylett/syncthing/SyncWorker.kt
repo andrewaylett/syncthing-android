@@ -26,38 +26,55 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapLatest
-import uk.aylett.syncthing.engine.Synchroniser
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import uk.aylett.syncthing.engine.Synchroniser.Outcome
 import java.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Synchronises once. Android stops it after ten minutes, or sooner if the constraints are no longer
  * met, and WorkManager then runs it again when it can. Nothing is lost, as Syncthing carries on
- * from where it was.
+ * from where it was. If it looks like needing longer, then [SyncService] takes over if it may.
  */
 class SyncWorker(
   context: Context,
   parameters: WorkerParameters,
 ) : CoroutineWorker(context, parameters) {
-  private val runner get() = (applicationContext as SyncthingApplication).runner
+  private val app get() = applicationContext as SyncthingApplication
 
-  @OptIn(ExperimentalCoroutinesApi::class)
-  override suspend fun doWork(): Result {
-    // Turning on a saver cancels the synchronisation.
-    val outcome =
-      Savers(applicationContext)
-        .areOn
-        .mapLatest { if (it) null else Synchroniser(runner).synchronise() }
-        .first()
-    Log.i("SyncWorker", outcome?.toString() ?: "Not while saving power or data")
-    // Failing does not stop it from being tried again at the usual time.
-    return if (outcome == Outcome.FAILED) Result.failure() else Result.success()
-  }
+  override suspend fun doWork(): Result =
+    coroutineScope {
+      val syncing = async { BackgroundSync(applicationContext).synchronise() }
+      if (withTimeoutOrNull(LONG) { syncing.join() } == null) {
+        if (SyncService.start(applicationContext)) {
+          withContext(Dispatchers.Main) { app.linger() }
+          syncing.cancelAndJoin()
+          return@coroutineScope Result.success()
+        }
+        val status = withTimeoutOrNull(10.seconds) { app.progress.filterNotNull().first() }
+        Notifications.showUnfinished(applicationContext, status)
+      }
+      val outcome = syncing.await()
+      Log.i("SyncWorker", outcome?.toString() ?: "Not while saving power or data")
+      if (outcome == Outcome.SYNCHRONISED) {
+        Notifications.cancel(applicationContext, Notifications.UNFINISHED)
+      }
+      // Failing does not stop it from being tried again at the usual time.
+      if (outcome == Outcome.FAILED) Result.failure() else Result.success()
+    }
 
   companion object {
+    /** A little less than Android allows. */
+    private val LONG = 8.minutes
+
     /** Arranges for this to happen from time to time, even if the device restarts. */
     fun schedule(context: Context) {
       schedule(context, "charging", Duration.ofHours(1)) { setRequiresCharging(true) }
