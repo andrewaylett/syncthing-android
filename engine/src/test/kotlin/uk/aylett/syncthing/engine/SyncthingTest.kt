@@ -23,6 +23,12 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.net.DatagramSocket
 import java.nio.file.Path
+import java.security.MessageDigest
+import java.security.cert.X509Certificate
+import java.util.Base64
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.X509TrustManager
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.exists
 import kotlin.io.path.readBytes
@@ -107,5 +113,70 @@ class SyncthingTest {
     val hasNoError = Regex(""""watchError":\s*""""")
     node.await("the error to go") { hasNoError in node.api.get("db/status?folder=test") }
     assertEquals(0, node.shutDown())
+  }
+
+  // Two of our own would agree with each other even if they were both wrong, so these ask Java.
+
+  @Test
+  fun `hashes files correctly`() {
+    val node = Node(directory)
+    node.api.post("config/folders", Node.folder(node.folder, node.id))
+    // Hashed by Go, by the host in one go, and by the host as two blocks in several pieces.
+    for (size in listOf(500, 5_000, 200_000)) {
+      val content = Random(size).nextBytes(size)
+      node.folder.resolve("$size").writeBytes(content)
+      node.scan()
+
+      val hashes = content.asList().chunked(BLOCK_BYTES) { sha256(it.toByteArray()) }
+      val expected = Base64.getEncoder().encodeToString(sha256(hashes.reduce(ByteArray::plus)))
+      val file = node.api.get("db/file?folder=test&file=$size")
+      assertTrue(""""blocksHash": "$expected"""" in file, file)
+    }
+    assertEquals(0, node.shutDown())
+  }
+
+  @Test
+  fun `prefers AES for its connections, and gets it right`() {
+    val node = Node(directory)
+    val trustAnyone =
+      object : X509TrustManager {
+        override fun checkClientTrusted(
+          chain: Array<X509Certificate>,
+          type: String,
+        ) = Unit
+
+        override fun checkServerTrusted(
+          chain: Array<X509Certificate>,
+          type: String,
+        ) = Unit
+
+        override fun getAcceptedIssuers() = emptyArray<X509Certificate>()
+      }
+    val tls = SSLContext.getInstance("TLSv1.3").apply { init(null, arrayOf(trustAnyone), null) }
+
+    fun connect(vararg suites: String): String =
+      (tls.socketFactory.createSocket("127.0.0.1", node.syncPort) as SSLSocket).use {
+        it.soTimeout = 60_000
+        it.enabledCipherSuites = suites
+        it.startHandshake()
+        // Syncthing hangs up on us, as we have no certificate. If it could not make out what we said
+        // then that would be an error instead.
+        assertEquals(-1, it.inputStream.read())
+        it.session.cipherSuite
+      }
+
+    val aes128 = "TLS_AES_128_GCM_SHA256"
+    val aes256 = "TLS_AES_256_GCM_SHA384"
+    assertEquals(aes128, connect(aes256, aes128, "TLS_CHACHA20_POLY1305_SHA256"))
+    assertEquals(aes256, connect(aes256))
+    assertEquals(0, node.shutDown())
+  }
+
+  private fun sha256(bytes: ByteArray): ByteArray =
+    MessageDigest.getInstance("SHA-256").digest(bytes)
+
+  private companion object {
+    /** What Syncthing uses for small files. */
+    const val BLOCK_BYTES = 128 shl 10
   }
 }

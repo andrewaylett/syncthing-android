@@ -97,6 +97,22 @@ code, and that no library has to know.
 Syncthing does not always report failures. A scan that cannot write to the database looks like one
 that found nothing. If something quietly does not happen, look at what the host returned.
 
+## Cryptography
+
+Go's SHA-256 and AES are assembly on most platforms, and its portable versions are very slow by the
+time that they are bytecode. They held everything up: hashing a file ran at 22MB/s on a desktop JVM,
+and sending one at 2MB/s. So `engine/go/goroot` has them done by the host instead, in `CryptoHost`,
+which leaves it to the platform.
+
+- **A hash is either ours or the host's from the start**, going by the size of the first write. Java
+  hides the state of an unfinished hash, so it cannot change sides. For the same reason, one that the
+  host has cannot be marshalled, though it can be cloned, which is what TLS does.
+- **We tell TLS that there is hardware for AES.** Otherwise it chooses ChaCha20, for which Go would
+  still be on its own.
+- **Two of our own nodes agree even if both are wrong**, so the tests compare with Java. When
+  changing this, run Go's own tests for `crypto/sha256`, `crypto/cipher` and `crypto/tls` too. They
+  need building for WASI with the overlay, and giving the host's functions.
+
 ## Running on Android
 
 Syncthing expects to run all the time. Here it does not, as that would need a permanent notification

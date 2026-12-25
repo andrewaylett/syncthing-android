@@ -88,6 +88,7 @@ class Syncthing(
               .addFunction(*sockets.extend(wasi.toHostFunctions()))
               .addFunction(*sockets.functions)
               .addFunction(*SqliteHost(sqlite).functions)
+              .addFunction(*CryptoHost().functions)
               .build()
           start(imports)
         }
