@@ -91,4 +91,21 @@ class SyncthingTest {
     assertFalse("address already in use" in node.api.get("system/status"))
     assertEquals(0, node.shutDown())
   }
+
+  @Test
+  fun `does not try to watch folders for changes`() {
+    val node = Node(directory)
+    val isWatching = Regex(""""fsWatcherEnabled":\s*true""")
+    assertFalse(isWatching in node.api.get("config/defaults/folder"))
+
+    // The web GUI does this when the type of a folder is chosen.
+    node.api.post(
+      "config/folders",
+      """{"id": "test", "path": "${node.folder}", "fsWatcherEnabled": true}""",
+    )
+    node.await("watching to be turned off") { isWatching !in node.api.get("config/folders") }
+    val hasNoError = Regex(""""watchError":\s*""""")
+    node.await("the error to go") { hasNoError in node.api.get("db/status?folder=test") }
+    assertEquals(0, node.shutDown())
+  }
 }

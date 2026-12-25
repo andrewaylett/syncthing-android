@@ -91,6 +91,7 @@ func run(ctx context.Context) (svcutil.ExitStatus, error) {
 	if err := applyDefaults(cfg); err != nil {
 		return 0, err
 	}
+	cfg.Subscribe(watchingDisabler{cfg})
 
 	db, err := syncthing.OpenDatabase(locations.Get(locations.Database), dbDeleteRetention)
 	if err != nil {
@@ -126,6 +127,8 @@ func applyDefaults(wrapper config.Wrapper) error {
 			}
 		}
 
+		disableWatching(cfg)
+
 		// Every app on the device can connect to the loopback address, and without a password
 		// Syncthing would trust them all.
 		if !cfg.GUI.IsAuthEnabled() {
@@ -145,4 +148,49 @@ func applyDefaults(wrapper config.Wrapper) error {
 		return err
 	}
 	return wrapper.Save()
+}
+
+// disableWatching stops Syncthing from watching folders for changes, which it cannot do here. It
+// scans them each time that it starts, so has little need to. Leaving it to try and fail is worse
+// than untidy, as it scans everything again after each failure.
+//
+// It returns whether there was anything to change.
+func disableWatching(cfg *config.Configuration) bool {
+	changed := cfg.Defaults.Folder.FSWatcherEnabled
+	cfg.Defaults.Folder.FSWatcherEnabled = false
+	for i := range cfg.Folders {
+		changed = changed || cfg.Folders[i].FSWatcherEnabled
+		cfg.Folders[i].FSWatcherEnabled = false
+	}
+	return changed
+}
+
+// watchingDisabler does the same whenever the configuration changes. The web GUI turns watching on
+// when the user chooses the type of a folder, whatever the default is.
+type watchingDisabler struct {
+	cfg config.Wrapper
+}
+
+func (d watchingDisabler) CommitConfiguration(_, to config.Configuration) bool {
+	// Copied, because everybody else who hears of the change has the same slice of folders.
+	to = to.Copy()
+	if disableWatching(&to) {
+		// Not here, as this change has to finish before there can be another.
+		go func() {
+			waiter, err := d.cfg.Modify(func(cfg *config.Configuration) { disableWatching(cfg) })
+			if err != nil {
+				slog.Warn("Failed to turn off watching for changes", slogutil.Error(err))
+				return
+			}
+			waiter.Wait()
+			if err := d.cfg.Save(); err != nil {
+				slog.Warn("Failed to save the configuration", slogutil.Error(err))
+			}
+		}()
+	}
+	return true
+}
+
+func (watchingDisabler) String() string {
+	return "watchingDisabler"
 }
