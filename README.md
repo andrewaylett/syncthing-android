@@ -97,9 +97,11 @@ version, change the code there and write the patch out again with `git diff`. Go
 
 ## Releases
 
-`.github/workflows/release.yml` runs on every push to `main`. If anything that goes into the app has
-changed since the last release, it builds a signed APK and publishes it as a
-[GitHub release](https://github.com/aylett/syncthing-android/releases).
+`.github/workflows/release.yml` runs every night at 03:17 UTC. If anything that goes into the app has
+changed on `main` since the last release, it builds a signed APK and publishes it as a
+[GitHub release](https://github.com/aylett/syncthing-android/releases). For an extra release, run it
+from the [Actions page](https://github.com/aylett/syncthing-android/actions/workflows/release.yml), or
+with `gh workflow run release.yml`; it makes the same check first.
 
 Releases are numbered by UTC date, `YYYY.MMDD.N`, where `N` counts that day's releases from 1. The
 month has no leading zero, so 5 January 2027 is `2027.105.1`, which keeps it valid Semantic
