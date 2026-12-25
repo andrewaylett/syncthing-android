@@ -37,7 +37,7 @@ internal class Node(
   val folder: Path = directory.resolve("folder").createDirectories()
   val home: Path = directory.resolve("home")
   private val guiPort = freePort()
-  private val syncPort = freePort()
+  val syncPort = freePort()
   private val log = ConcurrentLinkedQueue<String>()
   private val exit = CompletableFuture<Int>()
 

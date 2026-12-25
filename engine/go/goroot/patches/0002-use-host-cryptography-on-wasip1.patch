@@ -1,0 +1,109 @@
+diff --git a/src/crypto/internal/fips140/aes/gcm/gcm_noasm.go b/src/crypto/internal/fips140/aes/gcm/gcm_noasm.go
+index 4ae3831..e97677d 100644
+--- a/src/crypto/internal/fips140/aes/gcm/gcm_noasm.go
++++ b/src/crypto/internal/fips140/aes/gcm/gcm_noasm.go
+@@ -2,7 +2,7 @@
+ // Use of this source code is governed by a BSD-style
+ // license that can be found in the LICENSE file.
+ 
+-//go:build (!amd64 && !s390x && !ppc64 && !ppc64le && !arm64) || purego
++//go:build (!amd64 && !s390x && !ppc64 && !ppc64le && !arm64 && !wasip1) || purego
+ 
+ package gcm
+ 
+diff --git a/src/crypto/internal/fips140/sha256/sha256.go b/src/crypto/internal/fips140/sha256/sha256.go
+index a51ad2b..9fa5c1e 100644
+--- a/src/crypto/internal/fips140/sha256/sha256.go
++++ b/src/crypto/internal/fips140/sha256/sha256.go
+@@ -54,6 +54,7 @@ type Digest struct {
+ 	nx    int
+ 	len   uint64
+ 	is224 bool // mark if this digest is SHA-224
++	host  hostState
+ }
+ 
+ const (
+@@ -67,6 +68,9 @@ func (d *Digest) MarshalBinary() ([]byte, error) {
+ }
+ 
+ func (d *Digest) AppendBinary(b []byte) ([]byte, error) {
++	if d.host.inUse {
++		return nil, errOnHost
++	}
+ 	if d.is224 {
+ 		b = append(b, magic224...)
+ 	} else {
+@@ -105,6 +109,7 @@ func (d *Digest) UnmarshalBinary(b []byte) error {
+ 	b = b[copy(d.x[:], b):]
+ 	b, d.len = consumeUint64(b)
+ 	d.nx = int(d.len % chunk)
++	d.host.inUse = false
+ 	return nil
+ }
+ 
+@@ -118,6 +123,7 @@ func consumeUint32(b []byte) ([]byte, uint32) {
+ 
+ func (d *Digest) Clone() (hash.Cloner, error) {
+ 	r := *d
++	r.host = d.host.clone()
+ 	return &r, nil
+ }
+ 
+@@ -143,6 +149,7 @@ func (d *Digest) Reset() {
+ 	}
+ 	d.nx = 0
+ 	d.len = 0
++	d.host.inUse = false
+ }
+ 
+ // New returns a new Digest computing the SHA-256 hash.
+@@ -170,6 +177,9 @@ func (d *Digest) Size() int {
+ func (d *Digest) BlockSize() int { return blockSize }
+ 
+ func (d *Digest) Write(p []byte) (nn int, err error) {
++	if d.writeToHost(p) {
++		return len(p), nil
++	}
+ 	nn = len(p)
+ 	d.len += uint64(nn)
+ 	if d.nx > 0 {
+@@ -209,6 +219,9 @@ func (d *Digest) Sum(in []byte) []byte {
+ }
+ 
+ func (d *Digest) checkSum() [size]byte {
++	if d.host.inUse {
++		return d.sumFromHost()
++	}
+ 	len := d.len
+ 	// Padding. Add a 1 bit and 0 bits until 56 bytes mod 64.
+ 	var tmp [64 + 8]byte // padding + length buffer
+diff --git a/src/crypto/sha256/sha256.go b/src/crypto/sha256/sha256.go
+index 069938a..4c419b7 100644
+--- a/src/crypto/sha256/sha256.go
++++ b/src/crypto/sha256/sha256.go
+@@ -54,6 +54,9 @@ func Sum256(data []byte) [Size]byte {
+ 	if boring.Enabled {
+ 		return boring.SHA256(data)
+ 	}
++	if sum, ok := sha256.SumOnHost(data); ok {
++		return sum
++	}
+ 	h := New()
+ 	h.Write(data)
+ 	var sum [Size]byte
+diff --git a/src/crypto/tls/cipher_suites.go b/src/crypto/tls/cipher_suites.go
+index 1952be6..0c2b633 100644
+--- a/src/crypto/tls/cipher_suites.go
++++ b/src/crypto/tls/cipher_suites.go
+@@ -365,7 +365,10 @@ var (
+ 	hasGCMAsmS390X = cpu.S390X.HasAES && cpu.S390X.HasAESCTR && cpu.S390X.HasGHASH
+ 	hasGCMAsmPPC64 = runtime.GOARCH == "ppc64" || runtime.GOARCH == "ppc64le"
+ 
+-	hasAESGCMHardwareSupport = hasGCMAsmAMD64 || hasGCMAsmARM64 || hasGCMAsmS390X || hasGCMAsmPPC64
++	// The host's implementation will use the hardware if it can.
++	hasGCMHost = runtime.GOOS == "wasip1"
++
++	hasAESGCMHardwareSupport = hasGCMAsmAMD64 || hasGCMAsmARM64 || hasGCMAsmS390X || hasGCMAsmPPC64 || hasGCMHost
+ )
+ 
+ var aesgcmCiphers = map[uint16]bool{
