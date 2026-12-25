@@ -42,10 +42,11 @@ class MainActivity : ComponentActivity() {
 
   private var canReachFiles by mutableStateOf(false)
 
-  // Whatever the answer, Syncthing runs. All that changes is whether the user is told.
-  private val askToNotify =
-    registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-  private var hasAskedToNotify = false
+  // Whatever the answers, Syncthing runs. All that changes is whether the user is told, and whether
+  // it can reach other devices directly when they are on the same network.
+  private val askForPermissions =
+    registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+  private var hasAskedForPermissions = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -87,15 +88,23 @@ class MainActivity : ComponentActivity() {
     super.onResume()
     // The user changes this in Android's settings, which does not tell us.
     canReachFiles = Environment.isExternalStorageManager()
-    // One thing at a time, and there is nothing to tell them about without files.
-    if (canReachFiles && !hasAskedToNotify) {
-      hasAskedToNotify = true
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        // Android only shows this to those who have not answered it already.
-        askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
-      }
+    // One thing at a time, and there is nothing to synchronise without files.
+    if (canReachFiles && !hasAskedForPermissions) {
+      hasAskedForPermissions = true
+      // Android only asks those who have not answered already.
+      askForPermissions.launch(wantedPermissions())
     }
   }
+
+  private fun wantedPermissions(): Array<String> =
+    buildList {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        add(Manifest.permission.POST_NOTIFICATIONS)
+      }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+        add(Manifest.permission.ACCESS_LOCAL_NETWORK)
+      }
+    }.toTypedArray()
 
   private fun askForFiles() {
     try {
