@@ -1,8 +1,11 @@
 name: Release
 
 on:
-  push:
-    branches: [main]
+  schedule:
+  # Nightly, in UTC like the version numbers, and well clear of midnight so that a late start doesn't
+  # change the date. Off the hour, when GitHub is most likely to delay or drop runs.
+  - cron: "17 3 * * *"
+  # For a release that shouldn't wait for the night.
   workflow_dispatch:
 
 permissions:
