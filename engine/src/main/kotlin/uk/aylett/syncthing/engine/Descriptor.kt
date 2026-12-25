@@ -177,13 +177,18 @@ internal class StreamSocket(
 internal class DatagramSocket(
   override val family: ProtocolFamily,
 ) : Socket() {
+  private var usesIpv6 = family.isIpv6
+
   override val channel: DatagramChannel =
     try {
       DatagramChannel.open(family)
     } catch (e: UnsupportedOperationException) {
       // The device has no IPv6. Go is told that it always does, and uses such a socket for IPv4.
+      usesIpv6 = false
       DatagramChannel.open(StandardProtocolFamily.INET)
     }
+
+  private var isIpv6Only = false
 
   init {
     channel.configureBlocking(false)
@@ -191,8 +196,22 @@ internal class DatagramSocket(
 
   override val remoteAddress get() = channel.remoteAddress as InetSocketAddress?
 
+  /**
+   * Has nothing to do with IPv4 from now on. Java has no way to ask for that, so [receive] ignores
+   * what comes over IPv4, and [Network.bind] lets another socket have the same port for it.
+   */
+  fun setIpv6Only() {
+    if (!usesIpv6) throw ErrnoException(Errno.AFNOSUPPORT)
+    isIpv6Only = true
+  }
+
+  /** Whether this is for only IPv6 and [other] is for only IPv4. */
+  infix fun complements(other: DatagramSocket) = isIpv6Only && !other.usesIpv6
+
   override fun bind(address: InetSocketAddress) {
-    channel.bind(address)
+    // Android's "any address" is always IPv6's, which it then refuses to use for an IPv4 socket.
+    val isIpv4Any = !usesIpv6 && address.address.isAnyLocalAddress
+    channel.bind(if (isIpv4Any) InetSocketAddress(IPV4_ANY, address.port) else address)
   }
 
   override fun connect(address: InetSocketAddress) {
@@ -201,8 +220,14 @@ internal class DatagramSocket(
 
   override fun finishConnecting() = Unit
 
-  fun receive(buffer: ByteBuffer): SocketAddress =
-    channel.receive(buffer) ?: throw ErrnoException(Errno.AGAIN)
+  fun receive(buffer: ByteBuffer): SocketAddress {
+    val start = buffer.position()
+    while (true) {
+      val sender = channel.receive(buffer) ?: throw ErrnoException(Errno.AGAIN)
+      if (!isIpv6Only || (sender as InetSocketAddress).address !is Inet4Address) return sender
+      buffer.position(start)
+    }
+  }
 
   fun send(
     buffer: ByteBuffer,
@@ -222,6 +247,10 @@ internal class DatagramSocket(
   ) {
     val empty = !buffer.hasRemaining()
     if (send() == 0 && !empty) throw ErrnoException(Errno.AGAIN)
+  }
+
+  private companion object {
+    val IPV4_ANY: InetAddress = InetAddress.getByAddress(ByteArray(4))
   }
 }
 

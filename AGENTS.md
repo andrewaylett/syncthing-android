@@ -86,6 +86,10 @@ code, and that no library has to know.
   another thread, and the descriptor becomes readable when it is done. Go's own resolver is no use,
   because Android does not say where the DNS servers are.
 - **Go is told that there is always IPv6.** Where there is not, `DatagramSocket` falls back.
+- **An IPv4 socket needs an IPv4 "any address".** Android's is always IPv6's, which it then refuses.
+  A desktop's is not, so only the emulator tests can be trusted to notice.
+- **Sockets for only IPv6 are pretend.** Java has no way to ask for one, so ours hold the port for
+  IPv4 as well. Local discovery wants one of each on the same port, hence `Network.allowSharing`.
 - **What is missing:** control messages, setting the timing of TCP keep-alives, sharing a port
   between sockets, and joining multicast groups. So local discovery is over IPv4 only, where it uses
   broadcasts.

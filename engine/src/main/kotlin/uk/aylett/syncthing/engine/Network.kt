@@ -17,6 +17,7 @@ package uk.aylett.syncthing.engine
 
 import java.net.InetSocketAddress
 import java.net.ProtocolFamily
+import java.net.StandardSocketOptions
 import java.nio.channels.CancelledKeyException
 import java.nio.channels.ClosedChannelException
 import java.nio.channels.SelectionKey
@@ -48,6 +49,34 @@ internal class Network : AutoCloseable {
   fun openStream(family: ProtocolFamily): Int = descriptors.add(StreamSocket(family))
 
   fun openDatagram(family: ProtocolFamily): Int = descriptors.add(DatagramSocket(family))
+
+  fun bind(
+    descriptor: Int,
+    address: InetSocketAddress,
+  ) {
+    val socket = socket(descriptor)
+    if (socket is DatagramSocket) allowSharing(socket, address.port)
+    socket.bind(address)
+  }
+
+  /**
+   * Lets [socket] have the same [port] as another of ours, if one is for IPv4 and the other for only
+   * IPv6. To the operating system the latter is for both, so it would say that the port was taken.
+   *
+   * Asking for this only when it is needed means that a port that somebody else has is still an error.
+   */
+  private fun allowSharing(
+    socket: DatagramSocket,
+    port: Int,
+  ) {
+    if (port == 0) return
+    val others =
+      descriptors.values.filterIsInstance<DatagramSocket>().filter {
+        it.localAddress?.port == port && (it complements socket || socket complements it)
+      }
+    if (others.isEmpty()) return
+    (others + socket).forEach { it.setOption(StandardSocketOptions.SO_REUSEADDR, true) }
+  }
 
   fun accept(descriptor: Int): Int = descriptors.add(stream(descriptor).accept())
 

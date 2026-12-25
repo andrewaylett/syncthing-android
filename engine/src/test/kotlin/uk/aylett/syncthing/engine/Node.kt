@@ -25,9 +25,14 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.writeText
 
-/** A running Syncthing that talks to nothing except other nodes on this machine. */
+/**
+ * A running Syncthing that talks to nothing except other nodes on this machine.
+ *
+ * @param discoveryPort if given, it looks for other devices on the local network, on this port.
+ */
 internal class Node(
   directory: Path,
+  discoveryPort: Int? = null,
 ) {
   val folder: Path = directory.resolve("folder").createDirectories()
   val home: Path = directory.resolve("home")
@@ -48,10 +53,18 @@ internal class Node(
     checkNotNull(Regex(""""myID": "([^"]+)"""").find(status)) { status }.groupValues[1]
   }
 
+  /** Syncthing does not announce an address that only works on this machine. */
+  private fun listenAddress(discoveryPort: Int?) =
+    if (discoveryPort == null) address else "tcp://0.0.0.0:$syncPort"
+
   init {
     val config = home.createDirectories().resolve("config.xml")
     // On a restart, there is one already.
-    if (!config.exists()) config.writeText(CONFIG.format(address))
+    if (!config.exists()) {
+      config.writeText(
+        configuration(listenAddress(discoveryPort), discoveryPort),
+      )
+    }
     val syncthing =
       Syncthing(
         home = home,
@@ -106,14 +119,18 @@ internal class Node(
   companion object {
     private const val API_KEY = "test"
 
-    // Written before starting, so as never to use the public servers.
-    const val CONFIG =
-      """
+    /** A configuration to write before starting, so as never to use the public servers. */
+    fun configuration(
+      listenAddress: String,
+      discoveryPort: Int? = null,
+    ) = """
       <configuration version="52">
         <options>
-          <listenAddress>%s</listenAddress>
+          <listenAddress>$listenAddress</listenAddress>
           <globalAnnounceEnabled>false</globalAnnounceEnabled>
-          <localAnnounceEnabled>false</localAnnounceEnabled>
+          <localAnnounceEnabled>${discoveryPort != null}</localAnnounceEnabled>
+          <localAnnouncePort>${discoveryPort ?: 0}</localAnnouncePort>
+          <localAnnounceMCAddr>[ff12::8384]:${discoveryPort ?: 0}</localAnnounceMCAddr>
           <relaysEnabled>false</relaysEnabled>
           <natEnabled>false</natEnabled>
           <crashReportingEnabled>false</crashReportingEnabled>

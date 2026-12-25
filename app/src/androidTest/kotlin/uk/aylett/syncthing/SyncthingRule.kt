@@ -26,8 +26,14 @@ import uk.aylett.syncthing.engine.SyncthingRunner.State
 import java.io.File
 import kotlin.time.Duration.Companion.minutes
 
-/** Starts each test with a new Syncthing that is not running and never uses the public servers. */
-class SyncthingRule : ExternalResource() {
+/**
+ * Starts each test with a new Syncthing that is not running and never uses the public servers.
+ *
+ * @property isDiscoverable whether it looks for other devices on the local network.
+ */
+class SyncthingRule(
+  private val isDiscoverable: Boolean = false,
+) : ExternalResource() {
   val app =
     InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
       as SyncthingApplication
@@ -45,7 +51,7 @@ class SyncthingRule : ExternalResource() {
     runBlocking { await { it == State.Stopped } }
     app.home.deleteRecursively()
     folder.mkdirs()
-    File(app.home, "config.xml").writeText(CONFIG)
+    File(app.home, "config.xml").writeText(configuration())
   }
 
   suspend fun awaitRunning(): SyncthingApi = (await { it is State.Running } as State.Running).api
@@ -57,20 +63,19 @@ class SyncthingRule : ExternalResource() {
       state
     }
 
-  private companion object {
-    const val CONFIG =
-      """
-      <configuration version="52">
-        <options>
-          <listenAddress>tcp://127.0.0.1:22000</listenAddress>
-          <globalAnnounceEnabled>false</globalAnnounceEnabled>
-          <localAnnounceEnabled>false</localAnnounceEnabled>
-          <relaysEnabled>false</relaysEnabled>
-          <natEnabled>false</natEnabled>
-          <crashReportingEnabled>false</crashReportingEnabled>
-          <urAccepted>-1</urAccepted>
-        </options>
-      </configuration>
-      """
-  }
+  // Syncthing does not announce an address that only works on this device.
+  private fun configuration() =
+    """
+    <configuration version="52">
+      <options>
+        <listenAddress>tcp://${if (isDiscoverable) "0.0.0.0" else "127.0.0.1"}:22000</listenAddress>
+        <globalAnnounceEnabled>false</globalAnnounceEnabled>
+        <localAnnounceEnabled>$isDiscoverable</localAnnounceEnabled>
+        <relaysEnabled>false</relaysEnabled>
+        <natEnabled>false</natEnabled>
+        <crashReportingEnabled>false</crashReportingEnabled>
+        <urAccepted>-1</urAccepted>
+      </options>
+    </configuration>
+    """
 }

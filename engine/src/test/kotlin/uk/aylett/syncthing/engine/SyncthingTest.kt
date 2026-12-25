@@ -17,9 +17,11 @@ package uk.aylett.syncthing.engine
 
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.net.DatagramSocket
 import java.nio.file.Path
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.exists
@@ -66,5 +68,27 @@ class SyncthingTest {
     a.await("the deletion of the first file") { !a.folder.resolve("from a").exists() }
 
     assertEquals(listOf(0, 0), listOf(a, b).map(Node::shutDown))
+  }
+
+  @Test
+  fun `finds devices on the local network`() {
+    val port = DatagramSocket(0).use { it.localPort }
+    val node = Node(directory, discoveryPort = port)
+    node.await("IPv4 discovery") {
+      """"IPv4 local": { "error": null }""" in
+        node.api.get("system/status").replace(Regex("\\s+"), " ")
+    }
+
+    // Broadcasts come back to whoever sent them, so this shows both that it can and that it hears.
+    node.api.post("system/loglevels", """{"discover": "DEBUG"}""")
+    node.await("its own announcement") {
+      node.api
+        .get("system/log")
+        .lines()
+        .any { "Received local announcement" in it && node.id.substringBefore('-') in it }
+    }
+    // It has the same port, but must not get in the way.
+    assertFalse("address already in use" in node.api.get("system/status"))
+    assertEquals(0, node.shutDown())
   }
 }
