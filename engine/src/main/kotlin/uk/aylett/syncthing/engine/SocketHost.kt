@@ -58,7 +58,7 @@ internal class SocketHost(
           }
         }
         int("bind", I32, I32) { memory, args ->
-          errnoOf { network.socket(args.int(0)).bind(memory.readAddress(args.int(1))) }
+          errnoOf { network.bind(args.int(0), memory.readAddress(args.int(1))) }
         }
         int("listen", I32, I32) { _, args ->
           errnoOf { network.stream(args.int(0)).listen(args.int(1)) }
@@ -297,6 +297,10 @@ internal class SocketHost(
     option: Int,
     value: Int,
   ) {
+    if (option == IPV6_V6ONLY) {
+      if (value != 0) (socket as? DatagramSocket)?.setIpv6Only()
+      return
+    }
     val switch =
       when (option) {
         SO_REUSEADDR -> StandardSocketOptions.SO_REUSEADDR
@@ -441,6 +445,7 @@ internal class SocketHost(
     const val SO_RCVBUF = 6
     const val SO_SNDBUF = 7
     const val TCP_NODELAY = 8
+    const val IPV6_V6ONLY = 9
 
     // From Go's net.Flags.
     const val FLAG_UP = 1

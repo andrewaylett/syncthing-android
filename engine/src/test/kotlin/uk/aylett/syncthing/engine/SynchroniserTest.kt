@@ -65,7 +65,7 @@ class SynchroniserTest {
   @BeforeEach
   fun configure() {
     server = Node(directory.resolve("server"))
-    home.resolve("config.xml").writeText(Node.CONFIG.format("tcp://127.0.0.1:0"))
+    home.resolve("config.xml").writeText(Node.configuration("tcp://127.0.0.1:0"))
   }
 
   @AfterEach

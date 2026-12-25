@@ -19,9 +19,12 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.StandardProtocolFamily.INET
 import java.net.StandardProtocolFamily.INET6
 import java.nio.ByteBuffer
 import java.util.concurrent.TimeUnit
@@ -108,6 +111,43 @@ class NetworkTest {
   }
 
   @Test
+  fun `an IPv4 socket can listen on every address`() {
+    val socket = network.openDatagram(INET)
+    // What Android has for "any address" is IPv6's, whichever family it is for.
+    network.bind(socket, InetSocketAddress(InetAddress.getByName("::"), 0))
+    assertTrue(network.socket(socket).localAddress!!.address is Inet4Address)
+  }
+
+  @Test
+  fun `sockets for IPv4 and for only IPv6 can share a port, and keep to their own`() {
+    val ipv6 = network.openDatagram(INET6)
+    // Not every machine that runs this has IPv6.
+    assumeTrue(errnoOf { datagram(ipv6).setIpv6Only() } == Errno.SUCCESS)
+    val ipv4 = network.openDatagram(INET)
+    network.bind(ipv6, InetSocketAddress(InetAddress.getByName("::"), 0))
+    val port = datagram(ipv6).localAddress!!.port
+    network.bind(ipv4, InetSocketAddress(InetAddress.getByName("0.0.0.0"), port))
+
+    val sender = datagram(network.openDatagram(INET6))
+    for ((address, receiver) in listOf("127.0.0.1" to ipv4, "::1" to ipv6)) {
+      val target = InetSocketAddress(InetAddress.getByName(address), port)
+      sender.send(ByteBuffer.wrap(data), target)
+      awaitReady(receiver)
+      assertArrayEquals(data, read(receiver))
+    }
+    assertFails(Errno.AGAIN) { read(ipv4) }
+    assertFails(Errno.AGAIN) { read(ipv6) }
+  }
+
+  @Test
+  fun `sockets that are both for IPv4 cannot share a port`() {
+    val (first, second) = List(2) { network.openDatagram(INET) }
+    network.bind(first, loopback)
+    val address = datagram(first).localAddress!!
+    assertFails(Errno.ADDRINUSE) { network.bind(second, address) }
+  }
+
+  @Test
   fun `only what is ready now is reported as ready`() {
     val listener = listen()
     val client = network.openStream(INET6)
@@ -151,6 +191,8 @@ class NetworkTest {
     network.stream(listener).listen(10)
     return listener
   }
+
+  private fun datagram(descriptor: Int) = network.socket(descriptor) as DatagramSocket
 
   private fun read(descriptor: Int): ByteArray {
     val buffer = ByteBuffer.allocate(100)

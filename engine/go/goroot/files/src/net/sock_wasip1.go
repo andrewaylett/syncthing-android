@@ -32,6 +32,12 @@ func sysSocket(family, sotype, proto int) (int, error) {
 
 func setDefaultSockopts(s, family, sotype int, ipv6only bool) error {
 	if sotype == syscall.SOCK_DGRAM {
+		// This fails if there is no IPv6, and then there is no use for the socket.
+		if family == syscall.AF_INET6 && ipv6only {
+			if err := syscall.SetsockoptInt(s, syscall.IPPROTO_IPV6, syscall.IPV6_V6ONLY, 1); err != nil {
+				return os.NewSyscallError("setsockopt", err)
+			}
+		}
 		return os.NewSyscallError("setsockopt", syscall.SetsockoptInt(s, syscall.SOL_SOCKET, syscall.SO_BROADCAST, 1))
 	}
 	return nil
