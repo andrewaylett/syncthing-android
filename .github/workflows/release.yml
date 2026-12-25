@@ -38,7 +38,7 @@ jobs:
         previous=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[].tagName')
         if [[ -n $previous ]] && git diff --quiet "$previous" HEAD -- \
           app engine sqlite build-logic config gradle ./*.gradle.kts gradle.properties mise.toml \
-          ':!*/src/test' ':!*/src/androidTest'
+          ':!*/src/test/*' ':!*/src/androidTest/*'
         then
           echo "Nothing in the app has changed since $previous: nothing to release." \
             | tee -a "$GITHUB_STEP_SUMMARY"
