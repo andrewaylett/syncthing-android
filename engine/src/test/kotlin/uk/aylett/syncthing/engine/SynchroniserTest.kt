@@ -17,7 +17,6 @@ package uk.aylett.syncthing.engine
 
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
@@ -95,28 +94,32 @@ class SynchroniserTest {
 
   @Test
   fun `it says how much there is to do`() {
-    // Long enough to be asked before anything has been fetched.
-    share(pullerDelay = 10)
-    val seen = mutableListOf<SyncStatus>()
+    share()
     val progress = runner.progress().filterNotNull()
     val api = start()
     try {
       runBlocking {
         withTimeout(3.minutes) {
           progress.first { it.isSynchronised }
+
+          // Nothing is fetched until this is put back, however long it takes to be asked.
+          setPullerDelay(api, 3600)
+          // That starts the folders again, and they do not wait to fetch after their first scan.
+          scanBoth(api)
+
           folder.resolve("from the phone").writeBytes(Random(1).nextBytes(20_000_000))
           server.folder.resolve("from the server").writeBytes(Random(2).nextBytes(30_000_000))
-          api.post("db/scan?folder=test")
-          server.scan()
-          progress.onEach(seen::add).first { it.isSynchronised }
+          scanBoth(api)
+          progress.first { it.bytesToSend == 20_000_000L && it.bytesToReceive == 30_000_000L }
+
+          setPullerDelay(api, 1)
+          val last = progress.first { it.isSynchronised }
+          assertEquals(0, last.bytesToReceive + last.bytesToSend)
         }
       }
     } finally {
       runner.stop(this)
     }
-    assertEquals(20_000_000, seen.maxOf { it.bytesToSend })
-    assertEquals(30_000_000, seen.maxOf { it.bytesToReceive })
-    assertEquals(0, seen.last().bytesToReceive + seen.last().bytesToSend)
   }
 
   @Test
@@ -153,17 +156,33 @@ class SynchroniserTest {
   }
 
   /** Shares a folder between the two, as the user would do through the web GUI. */
-  private fun share(pullerDelay: Int = 1) {
+  private fun share() {
     val api = start()
-    val id = Regex(""""myID": "([^"]+)"""").find(api.get("system/status"))!!.groupValues[1]
+    val id = idOf(api)
     api.post(
       "config/devices",
       """{"deviceID": "${server.id}", "addresses": ["${server.address}"]}""",
     )
-    api.post("config/folders", Node.folder(folder, server.id, pullerDelay))
     server.api.post("config/devices", """{"deviceID": "$id"}""")
-    server.api.post("config/folders", Node.folder(server.folder, id, pullerDelay))
+    setPullerDelay(api, 1)
     runner.stop(this)
     awaitStopped()
   }
+
+  /** Sets up the folder on both, each to wait for [seconds] before fetching what has changed. */
+  private fun setPullerDelay(
+    api: SyncthingApi,
+    seconds: Int,
+  ) {
+    api.post("config/folders", Node.folder(folder, server.id, seconds))
+    server.api.post("config/folders", Node.folder(server.folder, idOf(api), seconds))
+  }
+
+  private fun scanBoth(api: SyncthingApi) {
+    api.post("db/scan?folder=test")
+    server.scan()
+  }
+
+  private fun idOf(api: SyncthingApi) =
+    Regex(""""myID": "([^"]+)"""").find(api.get("system/status"))!!.groupValues[1]
 }
