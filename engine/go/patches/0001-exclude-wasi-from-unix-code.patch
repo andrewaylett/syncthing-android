@@ -57,6 +57,45 @@ index 2b94e70..f996ca5 100644
  
  package dialer
  
+diff --git a/lib/fs/basicfs_watch.go b/lib/fs/basicfs_watch.go
+index 2d49bec..2233b1d 100644
+--- a/lib/fs/basicfs_watch.go
++++ b/lib/fs/basicfs_watch.go
+@@ -4,7 +4,7 @@
+ // License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ // You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
+-//go:build !(solaris && !cgo) && !(darwin && !cgo) && !(darwin && kqueue)
++//go:build !(solaris && !cgo) && !(darwin && !cgo) && !(darwin && kqueue) && !wasip1
+ // +build !solaris cgo
+ // +build !darwin cgo
+ // +build !darwin !kqueue
+diff --git a/lib/fs/basicfs_watch_eventtypes_other.go b/lib/fs/basicfs_watch_eventtypes_other.go
+index fdf637b..67d176b 100644
+--- a/lib/fs/basicfs_watch_eventtypes_other.go
++++ b/lib/fs/basicfs_watch_eventtypes_other.go
+@@ -4,7 +4,7 @@
+ // License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ // You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
+-//go:build !linux && !windows && !dragonfly && !freebsd && !netbsd && !openbsd && !solaris && !darwin && !cgo && !ios
++//go:build !linux && !windows && !dragonfly && !freebsd && !netbsd && !openbsd && !solaris && !darwin && !cgo && !ios && !wasip1
+ 
+ // Catch all platforms that are not specifically handled to use the generic
+ // event types.
+diff --git a/lib/fs/basicfs_watch_unsupported.go b/lib/fs/basicfs_watch_unsupported.go
+index 6ea5cd2..81b2485 100644
+--- a/lib/fs/basicfs_watch_unsupported.go
++++ b/lib/fs/basicfs_watch_unsupported.go
+@@ -4,7 +4,7 @@
+ // License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ // You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
+-//go:build (solaris && !cgo) || (darwin && !cgo) || (darwin && kqueue)
++//go:build (solaris && !cgo) || (darwin && !cgo) || (darwin && kqueue) || wasip1
+ 
+ package fs
+ 
 diff --git a/lib/fs/basicfs_xattr_unix.go b/lib/fs/basicfs_xattr_unix.go
 index ceec799..c711358 100644
 --- a/lib/fs/basicfs_xattr_unix.go

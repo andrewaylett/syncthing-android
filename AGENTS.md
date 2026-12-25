@@ -114,6 +114,9 @@ wants it, and is in `:engine` so that it can be tested without Android.
   turned off battery optimisation, so there is a notification to ask them instead.
 - **It is all in one process.** The API key only lives as long as one run of Syncthing, and need not
   be stored.
+- **Folders are not watched for changes.** Syncthing scans every folder when it starts, and here it
+  starts often and does not run for long, so a watcher would cost more than it found. Upstream's
+  cannot work in WASI, and a full scan follows each failure, so our `main` keeps the setting off.
 - **Battery Saver and Data Saver are checked by us** (`Savers`), as WorkManager has no constraint
   for either.
 - **The interface is Syncthing's own web GUI**, in a `WebView`. It is complete, and it stays in step
