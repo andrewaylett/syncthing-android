@@ -120,6 +120,8 @@ jobs:
       env:
         KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
         KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+      # Unlike the default, this notices a failure at the start of a pipeline.
+      shell: bash
       run: |
         tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)
         keystore=$RUNNER_TEMP/release.p12
