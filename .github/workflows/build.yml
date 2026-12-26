@@ -12,6 +12,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces the run for the last one. Runs on main are left to finish, so
+# that they save the cache.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     name: Build
@@ -87,6 +93,7 @@ jobs:
 
     - name: Show the log of what failed
       if: failure()
+      shell: bash
       run: |
         find app/build/outputs/androidTest-results -name 'logcat-*.txt' -print0 |
           xargs -0 grep -hE ' (Sync[a-zA-Z]*|TestRunner|AndroidRuntime|WM-WorkerWrapper) *:' |

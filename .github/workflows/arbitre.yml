@@ -1,0 +1,30 @@
+name: arbitre
+
+on:
+  pull_request:
+  # Not a required check, but it can be made one, as the merge queue will then wait for it.
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  arbitre:
+    name: arbitre
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - name: Check out repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        persist-credentials: false
+
+    # This checks everything under .github. It is not a pre-commit hook, as it has not come with any
+    # since version 3.
+    - name: Lint GitHub Actions workflows
+      uses: jdx/arbitre@e96132ce6c8d7f0053b56b652f86d8b5ae3e8ef5 # v3.1.0
